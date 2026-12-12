@@ -9,7 +9,7 @@ const { canonical, memo, asOf, onlyRead, publicError, getJSON: get } = require("
 const LIMITS = { "v3.openstates.org": 2, "webapi.legistar.com": 20, "api.congress.gov": 30, "www.federalregister.gov": 30 };
 const getJSON = (url, headers, use) => get(url, headers, LIMITS, use || "items");
 const store = require("./_store");
-const { stateOutcome, congressOutcome } = require("./_final");
+const { stateOutcome, congressOutcome, currentCongress } = require("./_final");
 const MAX_ACTIONS = 20;
 // With a saved-copy store connected, a state bill that's in a downloaded list draws from the main share of the shared
 // Open States limit. Any other state bill address draws from a small separate share, so a bot trying random addresses
@@ -33,7 +33,12 @@ const MAX_PARTS = 30;
 // Official summaries come as simple HTML or plain text. Turn them into separate, verbatim parts.
 function decode(s) {
   return String(s).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+    .replace(/&#(\d+);/g, (_, n) => cp(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => cp(parseInt(n, 16)));
+}
+// A character code outside what Unicode allows (for example "&#x110000;" in a source's summary) would otherwise throw and
+// take the whole item down. It becomes the replacement character instead.
+function cp(n) {
+  return Number.isInteger(n) && n > 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : "\uFFFD";
 }
 // Each part keeps its official lead-in (for example "This bill:") when it's an item in a list, so it reads in context.
 // Headings and exact repeats are left out; the page says how many headings.
@@ -91,12 +96,14 @@ async function congressItem(m, key) {
   const base = `https://api.congress.gov/v3/bill/${congress}/${type}/${number}`;
   const k = `format=json&api_key=${encodeURIComponent(key)}`;
   const detail = (await getJSON(`${base}?${k}`)).bill || {};
-  let summary = null;
+  // A part of the answer that failed to load (rather than being empty at the source) makes the whole answer short-lived,
+  // so a brief outage doesn't show "no summary yet" for hours.
+  let summary = null, partial = false;
   try {
     const s = await getJSON(`${base}/summaries?${k}`);
     const list = (s.summaries || []).slice().sort((a, b) => String(b.updateDate || b.actionDate).localeCompare(String(a.updateDate || a.actionDate)));
     summary = list[0] || null;
-  } catch (e) { /* no summary yet */ }
+  } catch (e) { partial = true; }
   // The bill's official actions, newest first (one more call, remembered with the rest of this answer).
   let actions = [];
   try {
@@ -104,16 +111,19 @@ async function congressItem(m, key) {
     actions = (a.actions || []).map(x => ({ date: x.actionDate ? String(x.actionDate).slice(0, 10) : null, text: String(x.text || "").trim() }))
       .filter(x => x.text).sort((x, y) => String(y.date).localeCompare(String(x.date)));
     const seen = new Set(); actions = actions.filter(x => { const key = x.date + "|" + x.text; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, MAX_ACTIONS);
-  } catch (e) { actions = null; }   // unknown, not "none": Following never treats a failed call as a change
+  } catch (e) { actions = null; partial = true; }   // unknown, not "none": Following never treats a failed call as a change
   const latest = detail.latestAction || null, ltext = latest ? String(latest.text || "") : "";
-  const outcome = congressOutcome(type, ltext);
+  // A bill from a Congress that has ended can't move any further, whatever its last action says.
+  const ended = Number(congress) < currentCongress();
+  const outcome = ended && congressOutcome(type, ltext) !== "final" ? "died" : congressOutcome(type, ltext);
   const page = `https://www.congress.gov/bill/${ordinal(congress)}-congress/${BILL_PATH[type]}/${number}`;
   const { parts, more, dropped, headings, repeats, shownOf } = partsFrom(summary && summary.text);
   const title = `${String(type).toUpperCase()} ${number}: ${detail.title || ""}`.trim();
   return {
     kind: "Bill in Congress", level: "federal", jurisdiction: { name: "U.S. Congress" }, title,
     status: latest ? { date: latest.actionDate || null, text: ltext } : null,
-    final: outcome === "final" ? { date: latest.actionDate || null, text: ltext } : null,
+    final: outcome === "final" ? { date: latest.actionDate || null, text: ltext }
+      : outcome === "died" ? { date: null, text: `The ${ordinal(congress)} Congress ended without this ${/res/.test(type) ? "resolution" : "bill"} being finished, so it can't move any further. Its last action was: ${ltext || "none recorded"}` } : null,
     vetoed: outcome === "vetoed" ? { date: latest.actionDate || null, text: ltext } : null, actions, actionsBy: "Congress.gov",
     introduced: detail.introducedDate || null, topic: detail.policyArea && detail.policyArea.name || null,
     sponsors: (detail.sponsors || []).map(p => ({ name: noParty(p.fullName), role: "Sponsor" })),
@@ -125,7 +135,7 @@ async function congressItem(m, key) {
       url: httpsOnly(c.url), description: partsFrom(c.description).parts.map(p => p.text).join(" ") || null, by: "Congressional Budget Office" })).filter(c => c.url),
     costNote: "Only official estimates are shown. The Congressional Budget Office estimates the cost of many bills once a committee acts on them.",
     links: { official: page, text: page + "/text", comment: null },
-    source: { label: "Congress.gov", url: "https://www.congress.gov/" }
+    source: { label: "Congress.gov", url: "https://www.congress.gov/" }, shortLife: partial
   };
 }
 
@@ -175,17 +185,23 @@ async function ruleItem(id) {
   const d = await getJSON(`https://www.federalregister.gov/api/v1/documents/${encodeURIComponent(num)}.json?${q}`);
   const { parts, more, dropped, headings, repeats, shownOf } = partsFrom(d.abstract);
   const form = httpsOnly(d.comment_url) || httpsOnly(d.regulations_dot_gov_url);
+  // Only a proposed rule whose comment period hasn't ended gets a comment button. Federal comment periods end at
+  // 11:59 pm Eastern on the closing date.
+  const todayET = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const proposal = !d.type || /proposed rule/i.test(d.type);
+  const open = proposal && (!d.comments_close_on || d.comments_close_on >= todayET);
+  const status = !proposal ? { date: d.publication_date || null, text: `This is a ${String(d.type).toLowerCase()}, not a proposal open for comment.` }
+    : d.comments_close_on ? { date: d.comments_close_on, text: open ? "Official comments close on this date." : "Official comments closed on this date." } : null;
   return {
     kind: "Proposed rule", level: "federal", jurisdiction: { name: (d.agencies || []).map(a => a.name).filter(Boolean).join(", ") || "Federal agency" }, title: d.title || num,
-    status: d.comments_close_on ? { date: d.comments_close_on, text: "Official comments close on this date." } : null,
-    closes: d.comments_close_on || null, actions: d.publication_date ? [{ date: d.publication_date, text: `Published in the Federal Register${d.action ? " (" + d.action + ")" : ""}` }] : [], actionsBy: "Federal Register",
+    status, closes: proposal ? d.comments_close_on || null : null, actions: d.publication_date ? [{ date: d.publication_date, text: `Published in the Federal Register${d.action ? " (" + d.action + ")" : ""}` }] : [], actionsBy: "Federal Register",
     introduced: d.publication_date || null, topic: null, sponsors: [],
     summary: d.abstract ? { by: "The agency's official summary in the Federal Register", version: d.action || null, date: d.publication_date || null } : null,
     parts, partsMore: more, partsDropped: dropped, partsHeadings: headings, partsRepeats: repeats, partsTotal: shownOf,
     partsNote: parts.length ? null : "This notice has no official summary. You can weigh in on the proposal as a whole.",
     whole: d.title || num,
     costs: [], costNote: "The Federal Register's data doesn't include cost figures. Some proposed rules include a cost analysis in the notice itself; read the full notice.",
-    links: { official: httpsOnly(d.html_url), text: httpsOnly(d.html_url), comment: form || httpsOnly(d.html_url), commentForm: !!form },
+    links: { official: httpsOnly(d.html_url), text: httpsOnly(d.html_url), comment: open ? form || httpsOnly(d.html_url) : null, commentForm: !!form },
     source: { label: "Federal Register", url: "https://www.federalregister.gov/" }
   };
 }
@@ -196,8 +212,8 @@ async function localItem(m) {
   const feed = LOCAL.find(f => f.client === client);
   const base = `https://webapi.legistar.com/v1/${client}/events/${eventId}`;
   const e = await getJSON(base);
-  let items = [];
-  try { items = await getJSON(`${base}/eventitems`); } catch (x) { items = []; }
+  let items = [], partial = false;
+  try { items = await getJSON(`${base}/eventitems`); } catch (x) { items = []; partial = true; }
   const seen = new Set(), parts = [];
   (Array.isArray(items) ? items : []).sort((a, b) => (a.EventItemAgendaSequence || 0) - (b.EventItemAgendaSequence || 0)).forEach(i => {
     const t = String(i.EventItemTitle || "").replace(/\s+/g, " ").trim();
@@ -218,7 +234,7 @@ async function localItem(m) {
     whole: `${body}: meeting`,
     costs: [], costNote: "Agenda data doesn't include cost figures. Staff reports in the agenda packet often do; read the agenda.",
     links: { official: page, text: httpsOnly(e.EventAgendaFile) || page, comment: page, commentLabel: "Meeting page and agenda" },
-    source: { label: `${feed.name} agendas`, url: feed.calendar }
+    source: { label: `${feed.name} agendas`, url: feed.calendar }, shortLife: partial
   };
 }
 
@@ -256,7 +272,7 @@ const handler = async (req, res) => {
   const loaded = await loadItem(id);
   const out = { fetchedAt: loaded.fetchedAt, id, item: loaded.item, errors: loaded.errors };
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", out.errors.length ? "public, s-maxage=120" : "public, s-maxage=21600, stale-while-revalidate=86400");
+  res.setHeader("Cache-Control", out.errors.length || (out.item && out.item.shortLife) ? "public, s-maxage=120" : "public, s-maxage=21600, stale-while-revalidate=86400");
   res.status(200).send(JSON.stringify(out));
 };
 module.exports = handler;

@@ -11,9 +11,12 @@ module.exports = async (req, res) => {
       const r = await fetchWithTimeout("https://unitedstates.github.io/congress-legislators/legislators-current.json", { headers: { "User-Agent": "CivicAccord/1.0" } });
       if (!r.ok) throw new Error(String(r.status));
       const all = await r.json();
-      return all.map(p => { const t = p.terms[p.terms.length - 1];
+      const members = all.filter(p => p && p.name && Array.isArray(p.terms) && p.terms.length).map(p => { const t = p.terms[p.terms.length - 1];
         return { name: p.name.official_full || [p.name.first, p.name.last].join(" "), type: t.type, state: t.state, district: t.district ?? null, cls: t.class ?? null,
           url: /^https:/.test(t.url || "") ? t.url : null, contact: /^https:/.test(t.contact_form || "") ? t.contact_form : null, phone: t.phone || null }; });
+      // Congress has 535 voting members; a much shorter list is a broken download, not news.
+      if (members.length < 400) throw new Error("member list looks incomplete");
+      return members;
     });
   } catch (e) { out.errors.push(publicError("Members of Congress", e)); }
   res.setHeader("Content-Type", "application/json; charset=utf-8");
