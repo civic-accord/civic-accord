@@ -10,7 +10,7 @@ const ID=new URLSearchParams(location.search).get("id")||"";
 const tag=(k,t)=>`<span class="lbl ${k}">${t}</span>`;
 const LIVE=tag("live","Live"), SAMPLE=tag("sample","Sample"), PLANNED=tag("planned","Planned"), PRACTICE=tag("practice","Practice"), YOURS=tag("yours","Reported by you");
 // State bills: practice voting only for your own state, the same as Open Now.
-const DIST=(()=>{try{const v=JSON.parse(localStorage.getItem("civicaccord-verified")||"null");if(v&&v.districts&&v.districts.state)return v.districts;return JSON.parse(localStorage.getItem("civicaccord-districts")||"null")}catch(e){return null}})();
+const DIST=(()=>{try{const v=JSON.parse(localStorage.getItem("civicaccord-verified")||"null");if(v&&!v.example&&v.districts&&v.districts.state)return v.districts;return JSON.parse(localStorage.getItem("civicaccord-districts")||"null")}catch(e){return null}})();
 const VKEY="civicaccord-item-votes", REKEY="civicaccord-reactions", SKEY="civicaccord-signer";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"null")||d}catch(e){return d}};
 let ALL=load(VKEY,{}), REACT=load(REKEY,{}), SIGNER=load(SKEY,{name:"",town:""});
@@ -71,9 +71,9 @@ function plainBox(){
   const open=PLAIN.state!=="closed";
   return `<details id="plain" class="plainbox"${open?" open":""}><summary>Read a plain-language version <span class="meta">(written by AI; optional)</span></summary>
     <div class="plainin">
-      <p class="note"><b>This is an aid for reading, not the item.</b> It was written by an AI program from the official text on this page, once, and everyone sees the same version. It can be wrong or leave things out. What you weigh in on, and anything sent to an office, comes only from the official text above. <a href="how.html#ai" style="color:var(--koa)">How this works</a> · <a href="https://github.com/civic-accord/civic-accord/blob/main/api/_plain.js" style="color:var(--koa)">The exact instructions given to the AI</a></p>
+      <p class="note"><b>This is an aid for reading, not the item.</b> It was written by an AI program from the official text on this page, once for each version of that text. It can be wrong or leave things out. What you weigh in on, and anything sent to an office, comes only from the official text above. <a href="how.html#ai" style="color:var(--koa)">How this works</a> · <a href="https://github.com/civic-accord/civic-accord/blob/main/api/_plain.js" style="color:var(--koa)">The exact instructions given to the AI</a></p>
       ${PLAIN.state==="loading"?`<p class="meta">Writing a plain-language version…</p>`
-       :PLAIN.state==="ready"?`<p class="plaintext">${esc(PLAIN.data.text)}</p><p class="meta">Written by ${esc(PLAIN.data.model)} on ${esc(fmt(String(PLAIN.data.at).slice(0,10)))} from the official summary shown on this page. If the official text changes, a new version is written.</p>
+       :PLAIN.state==="ready"?`<p class="plaintext">${esc(PLAIN.data.text)}</p><p class="meta">Written by ${esc(PLAIN.data.model)} on ${esc(fmt(String(PLAIN.data.at).slice(0,10)))} ${PLAIN.data.fromSummary===false?"from the other official text on this page, because there's no official summary yet":"from the official text shown on this page"}${PLAIN.data.cut?". The text was long, so only its first part was used":""}. If the official text changes, a new version is written.</p>
          <div class="go" role="group" aria-label="Was this accurate?"><span>Was this accurate?</span><button type="button" data-plfb="yes" aria-pressed="${PLAIN_FB[ID]==="yes"}">Yes</button><button type="button" data-plfb="no" aria-pressed="${PLAIN_FB[ID]==="no"}">No</button><span class="meta">${PLAIN_FB[ID]?"Kept on this device only; nothing is sent. If it's wrong, the official text above is what counts.":""}</span></div>`
        :PLAIN.state==="none"?`<p class="meta">${esc(PLAIN.why)}</p>`
        :PLAIN.state==="off"?`<p class="meta">${esc(PLAIN.why)}</p>`

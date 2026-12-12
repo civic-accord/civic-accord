@@ -12,7 +12,7 @@ function mark(id,k){(PROG[id]=PROG[id]||{})[k]=1;JUST=id+":"+k;try{localStorage.
 let DATA=null, shown=10, OPENID=null; const COMMENT={};
 window.__openMail=window.__openMail||(u=>{location.href=u});
 const DKEY="civicaccord-districts", SKEY="civicaccord-signer";
-let DIST=(VER&&VER.districts&&VER.districts.state)?VER.districts:(()=>{try{return JSON.parse(localStorage.getItem(DKEY)||"null")}catch(e){return null}})();
+let DIST=(VER&&!VER.example&&VER.districts&&VER.districts.state)?VER.districts:(()=>{try{return JSON.parse(localStorage.getItem(DKEY)||"null")}catch(e){return null}})();
 let SIGNER=(()=>{try{return JSON.parse(localStorage.getItem(SKEY)||"null")||{name:"",town:""}}catch(e){return {name:"",town:""}}})();
 let SIGNER_EDIT=false; // true while the name and town fields are open for editing
 let FED=null, STATELEG=null;
@@ -68,9 +68,12 @@ function composeBox(it){
 const fmt=d=>d?new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
 // Deadlines are checked against today's date every time the list is drawn (lib/dates.js), so a saved or cached list
 // never shows a closed item as open.
-const daysLeft=d=>CA_DATES.daysLeft(d);
+// Federal comment periods end at 11:59 pm Eastern on the closing date, so "closes" is judged on Eastern time
+// wherever the reader is (a reader in Hawaiʻi would otherwise see "Closes today" after the deadline has passed).
+const ET="America/New_York";
+const daysLeft=d=>CA_DATES.daysLeft(d,undefined,ET);
 let RAW=[];
-function refreshLive(){if(!DATA)return;DATA.items=RAW.filter(it=>!CA_DATES.isClosed(it.closes)&&!CA_DATES.isClosed(it.meets));DATA.closedNow=RAW.length-DATA.items.length}
+function refreshLive(){if(!DATA)return;DATA.items=RAW.filter(it=>!CA_DATES.isClosed(it.closes,undefined,ET)&&!CA_DATES.isClosed(it.meets));DATA.closedNow=RAW.length-DATA.items.length}
 
 // Topics: a quick pick of what you care about. Saved only on this device. Matching uses published word lists (lib/topics.js), not AI.
 const TKEY="civicaccord-topics", TMAX=5, TOP=window.CA_TOPICS||{list:[],match:()=>[]};
@@ -111,7 +114,7 @@ function updateTally(){const v=Object.values(PROG),rd=v.filter(x=>x.read).length
   t.textContent=`Your steps so far, kept only on this device: you've ${list}.`}
 function gcount(list){const k=new Set();list.forEach(it=>k.add(it.kind==="Proposed rule"&&it.title.includes(";")?it.who+"|"+it.title.split(";")[0].trim():it.id));return k.size}
 function updateHeadline(){if(!DATA)return;const all=DATA.items||[];const mine=TP.picked.length?mineItems():all;const nm=gcount(mine),na=gcount(all);
-  const wk=mine.filter(i=>CA_DATES.closesSoon(i.closes)).length;
+  const wk=mine.filter(i=>CA_DATES.closesSoon(i.closes,undefined,ET)).length;
   const names=TP.picked.map(tlabel).map(x=>x.toLowerCase());const list=names.length<=2?names.join(" and "):names.slice(0,-1).join(", ")+", and "+names[names.length-1];
   // Your own local meetings are included in "your topics" even when no topic word matches, so say so.
   const localOnly=TP.picked.length?mine.filter(it=>!topicsOf(it).some(m=>TP.picked.includes(m.id))).length:0;
@@ -164,7 +167,7 @@ function card(it,first){
   const sm=it.summary||"";
   return `<article class="item lvl-${esc(it.level)}" id="it-${esc(it.id)}">
     <div class="top"><span class="kindtag">${esc(KIND(it))}</span>${far(it)?`<span class="kindtag" title="This item names another state in its official title">About ${esc(CA_PLACE.statesNamed(it.title).map(k=>CA_PLACE.NAMES[k]).join(" and "))}</span>`:""}${first?`<span class="start">Start here</span>`:""}
-      ${it.closes&&dl!==null?`<span class="clock ${CA_DATES.closesSoon(it.closes)?"soon":""}">${CA_DATES.label(it.closes)}</span>`:""}</div>
+      ${it.closes&&dl!==null?`<span class="clock ${CA_DATES.closesSoon(it.closes,undefined,ET)?"soon":""}">${CA_DATES.label(it.closes,undefined,ET)}</span>`:""}</div>
     <h3><a href="item.html?id=${encodeURIComponent(it.id)}" style="color:inherit" title="Open this issue's page">${esc(it.title)}</a></h3>
     ${whyLine(it)}
     <span class="who">${esc(it.who)}${it.opened?`, opened ${fmt(it.opened)}`:""}${it.closes?`. Comments close ${fmt(it.closes)}${dl===0?" (check the notice for the exact time)":""}.`:""}${it.meets?`. Meets ${fmt(it.meets)}.`:""}</span>
@@ -183,7 +186,7 @@ function render(){
   const items=base.filter(it=>(!lvl||it.level===lvl)&&(!kd||it.kind===kd)&&(!q||(it.title+" "+it.who+" "+it.summary).toLowerCase().includes(q)))
     .sort((a,b)=>(far(a)-far(b))||(a.closes||a.meets||"9999").localeCompare(b.closes||b.meets||"9999"));
   const scope=q?` matching "${qraw}" (searching everything)`:VIEW==="mine"&&TP.picked.length?" on your topics":VIEW!=="all"&&VIEW!=="mine"?` on ${tlabel(VIEW)}`:"";
-  const wk=items.filter(i=>!far(i)&&CA_DATES.closesSoon(i.closes));
+  const wk=items.filter(i=>!far(i)&&CA_DATES.closesSoon(i.closes,undefined,ET));
   $("soon").hidden=!wk.length;$("soon").textContent=wk.length?`${wk.length} of these close${wk.length===1?"s":""} within a week. They're at the top.`:"";
   const empty=VIEW!=="all"&&!q?`<p class="meta">Nothing is open on ${VIEW==="mine"?"your topics":esc(tlabel(VIEW))} right now${lvl||kd?" with these filters":""}. <button class="linkbtn" type="button" id="seeall">See everything that's open</button></p>`:(q?`<p class="meta">Nothing matches. Try another word.</p>`:`<p class="meta">Nothing is open for public input here right now${lvl||kd?" with these filters":""}.${DATA&&DATA.quiet?" "+esc(DATA.quiet):""} See "Where this comes from" at the bottom of the page for each source.</p>`);
   // Many near-identical rules (for example, dozens of "Airworthiness Directives") are folded into one group.
