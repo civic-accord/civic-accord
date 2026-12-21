@@ -8,7 +8,7 @@ const { canonical, memo, asOf, isStale, onlyRead, publicError, getJSON: get, get
 const { STATE_NAMES, stateBills } = require("./_states");
 const { CONGRESS_ENDED } = require("./_final");
 const store = require("./_store");
-const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS } = require("./_local");
+const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS, isPaused, pausedNotice } = require("./_local");
 // Open States' free tier allows 10 requests a minute. Each server copy stays at 8 or fewer.
 const LIMITS = { "v3.openstates.org": 8 };
 const getJSON = (url, headers) => get(url, headers, LIMITS);
@@ -73,7 +73,7 @@ module.exports = async (req, res) => {
   let st = String((req.query && req.query.state) || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
   if (!STATE_NAMES[st]) st = "";
   if (canonical(req, res, "/api/open", { state: st })) return;
-  const out = { fetchedAt: new Date().toISOString(), items: [], sources: [], notConnected: [], errors: [] };
+  const out = { fetchedAt: new Date().toISOString(), items: [], sources: [], notConnected: [], unavailable: [], errors: [] };
   let savedAt = null, maxAge = 21600;
   // Each source reports when its list was really fetched, and whether a refresh just failed (so an older list is shown).
   // meta lets a source report its own download time (saved copies of state lists carry theirs).
@@ -115,6 +115,7 @@ module.exports = async (req, res) => {
   // more governments never slows a visit. A feed not downloaded yet is fetched live, as before.
   const localTimes = [];
   for (const feed of LOCAL.filter(f => st && f.state === st && LOCAL_SYSTEMS.includes(f.system))) {
+    if (isPaused(feed)) { out.unavailable.push(pausedNotice(feed)); continue; }
     const meta = {};
     await run(`${feed.name}: public meetings in the next 30 days`, "Local meetings", feed.calendar, async () => {
       if (store.on()) {
@@ -128,7 +129,7 @@ module.exports = async (req, res) => {
       return memo("lg-" + feed.id, 3 * 3600e3, () => localMeetings(feed));
     }, "lg-" + feed.id, meta);
   }
-  const times = ["fr", "congress", st && !savedAt && "st-" + st, ...LOCAL.filter(f => st && f.state === st).map(f => "lg-" + f.id)].filter(Boolean).map(asOf).concat(savedAt ? [savedAt] : [], localTimes).filter(Boolean);
+  const times = ["fr", "congress", st && !savedAt && "st-" + st, ...LOCAL.filter(f => st && f.state === st && !isPaused(f)).map(f => "lg-" + f.id)].filter(Boolean).map(asOf).concat(savedAt ? [savedAt] : [], localTimes).filter(Boolean);
   if (times.length) out.fetchedAt = new Date(Math.min(...times)).toISOString();
   // A list kept only because a refresh failed is cached briefly, so the next visit tries again soon.
   const shortLife = out.shortLife || out.sources.some(x => x.stale); delete out.shortLife;

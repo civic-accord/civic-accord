@@ -247,10 +247,13 @@ async function load(){
   setWhere();
   // A reply without a list (for example, a platform error page) is treated as a failed load, never as "nothing open".
   if(!d||!Array.isArray(d.items)){$("count").textContent="Couldn't load the feed. Try again in a few minutes.";return}
-  d.sources=d.sources||[];d.errors=d.errors||[];d.notConnected=d.notConnected||[];
+  d.sources=d.sources||[];d.errors=d.errors||[];d.notConnected=d.notConnected||[];d.unavailable=d.unavailable||[];
   DATA=d;RAW=(DATA.items||[]).slice();refreshLive();
   const when=t=>t?new Date(t).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"";
   $("sources").innerHTML=DATA.sources.map(s=>`<li><a href="${esc(safe(s.url)||"#")}" target="_blank" rel="noopener" style="color:var(--koa)">${esc(s.label)}</a> · ${s.count} items${s.at?` · fetched ${esc(when(s.at))}`:""}${s.stale?` <b>· Couldn't refresh just now, so this is the last good list.</b>`:""}</li>`).join("")+DATA.errors.map(e=>`<li class="meta">Couldn't reach a source just now: ${esc(e)}</li>`).join("");
+  // A government whose automatic updates are paused: say so plainly and link to its official agendas. Not an error,
+  // and never "no meetings": the meetings are happening; this site just can't list them right now.
+  $("sources").innerHTML+=DATA.unavailable.map(u=>`<li class="meta">${esc(u.text)}${safe(u.url)?` <a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:var(--koa);font-weight:700">See the official agendas</a>`:""}</li>`).join("");
   if(DATA.quiet) $("sources").innerHTML+=`<li class="meta">${esc(DATA.quiet)}</li>`;
   if(DATA.partial) $("sources").innerHTML+=`<li class="meta">${esc(DATA.partial)}</li>`;
   $("notconn").innerHTML=DATA.notConnected.length?`<h3>Not connected yet</h3><ul class="plain">${DATA.notConnected.map(n=>`<li>${esc(n.label)}. ${esc(n.how)} (<a href="${esc(safe(n.url)||"#")}" target="_blank" rel="noopener" style="color:var(--koa)">get one</a>), added by the site's host.</li>`).join("")}</ul>`:"";
