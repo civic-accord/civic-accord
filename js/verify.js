@@ -14,10 +14,13 @@ async function render(){bar();const p=$("p");
    <div class="actions"><button class="btn" id="go" type="button">Find my districts</button></div>
    <p class="meta">No address handy? Try a capitol (results show the offices for that address, not your own): ${CA_REG.SAMPLES.map((a,i)=>`<a href="#" class="sample" data-i="${i}" style="color:var(--koa)">${esc(a[0])}</a>`).join(" · ")}</p>
    <span class="toast" id="msg" aria-live="polite"></span>`;
-   document.querySelectorAll(".sample").forEach(x=>x.onclick=e=>{e.preventDefault();$("addr").value=CA_REG.SAMPLES[+x.dataset.i][1];$("go").click()});
+   // A capitol address is a sample: its districts are marked as an example so they're never used to write as you.
+   let sample=false;
+   document.querySelectorAll(".sample").forEach(x=>x.onclick=e=>{e.preventDefault();$("addr").value=CA_REG.SAMPLES[+x.dataset.i][1];sample=true;$("go").click()});
+   $("addr").oninput=()=>{sample=false};
    $("go").onclick=async()=>{const a=$("addr").value.trim();if(a.length<8){$("msg").textContent="Enter a full street address, including city and state.";return}
      $("msg").textContent="Looking up your districts with the Census Bureau…";
-     try{geo=await CA_REG.lookup(a);step=1;render()}catch(e){$("msg").innerHTML=e.message==="nomatch"?"The Census Bureau couldn't match that address. Check the spelling and include the city and state.":`Couldn't reach the Census Bureau's geocoder. Try again, or <a href="#" id="ex" style="color:var(--koa)">continue with an offline example</a>.`;const ex=$("ex");if(ex)ex.onclick=ev=>{ev.preventDefault();geo=CA_REG.EXAMPLE;step=1;render()}}};
+     try{geo=await CA_REG.lookup(a);if(sample||CA_REG.SAMPLES.some(s=>s[1]===a))geo=Object.assign({},geo,{example:true});step=1;render()}catch(e){$("msg").innerHTML=e.message==="nomatch"?"The Census Bureau couldn't match that address. Check the spelling and include the city and state.":`Couldn't reach the Census Bureau's geocoder. Try again, or <a href="#" id="ex" style="color:var(--koa)">continue with an offline example</a>.`;const ex=$("ex");if(ex)ex.onclick=ev=>{ev.preventDefault();geo=CA_REG.EXAMPLE;step=1;render()}}};
    return}
  if(step===1){p.innerHTML=`<div><div class="eyebrow">Step 2</div><h2>Every government that represents you</h2></div><p class="meta">Loading…</p>`;
    const map=await CA_REG.buildMap(geo), people=await CA_REG.officeholders(geo);

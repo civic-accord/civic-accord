@@ -6,7 +6,7 @@ const FR = "https://www.federalregister.gov/api/v1/documents.json";
 
 const { canonical, memo, asOf, isStale, onlyRead, publicError, getJSON: get, getText } = require("./_shared");
 const { STATE_NAMES, stateBills } = require("./_states");
-const { CONGRESS_ENDED } = require("./_final");
+const { CONGRESS_ENDED, currentCongress } = require("./_final");
 const store = require("./_store");
 const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS } = require("./_local");
 // Open States' free tier allows 10 requests a minute. Each server copy stays at 8 or fewer.
@@ -57,7 +57,10 @@ async function congressBills(key) {
   // (for example, "Received in the Senate, considered, and agreed to" for a House concurrent resolution).
   const secondChamberAgreed = b => { const t = (b.latestAction && b.latestAction.text) || "", type = String(b.type).toUpperCase();
     return CONCURRENT.test(type) && AGREED.test(t) && (type === "HCONRES" ? /Senate/i.test(t) : /House/i.test(t)) && !/message on/i.test(t); };
-  return (j.bills || []).filter(b => { const t = (b.latestAction && b.latestAction.text) || "";
+  // Only bills of the Congress sitting now: a bill left over from an earlier Congress died when that Congress ended,
+  // even when an old record of it was updated recently (for example, HR 5447 of the 115th Congress).
+  const now = currentCongress();
+  return (j.bills || []).filter(b => Number(b.congress) === now).filter(b => { const t = (b.latestAction && b.latestAction.text) || "";
     return !(ENDED.test(t) || (SIMPLE.test(String(b.type)) && AGREED.test(t)) || secondChamberAgreed(b)); }).map(b => ({
     id: `us-${b.type}${b.number}-${b.congress}`.toLowerCase(), level: "federal", kind: "Bill in Congress",
     title: `${b.type} ${b.number}: ${b.title}`, who: b.originChamber ? `${b.originChamber}` : "Congress",
@@ -70,7 +73,8 @@ async function congressBills(key) {
 
 module.exports = async (req, res) => {
   if (onlyRead(req, res)) return;
-  let st = String((req.query && req.query.state) || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
+  let st = String((req.query && req.query.state) || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(st)) st = "";
   if (!STATE_NAMES[st]) st = "";
   if (canonical(req, res, "/api/open", { state: st })) return;
   const out = { fetchedAt: new Date().toISOString(), items: [], sources: [], notConnected: [], errors: [] };

@@ -20,8 +20,15 @@ function officialText(item) {
 }
 const versionOf = (item, text) => crypto.createHash("sha256").update(`${item.title}\n${text}`).digest("hex").slice(0, 16);
 
+// Without the shared store, each server copy keeps its own count, so the cap still holds per copy.
+const local = { day: "", n: 0 };
 async function takeDaily() {
-  if (!store.on()) return true;
+  const day = new Date().toISOString().slice(0, 10);
+  if (!store.on()) {
+    if (local.day !== day) { local.day = day; local.n = 0; }
+    if (local.n >= PER_DAY) return false;
+    local.n++; return true;
+  }
   const ok = await store.update("limits/plain.json", s => {
     const day = new Date().toISOString().slice(0, 10);
     if (s.day !== day) { s.day = day; s.n = 0; }
@@ -29,6 +36,12 @@ async function takeDaily() {
     s.n++;
   });
   return ok !== false && ok !== undefined;
+}
+// A failed attempt gives its place back, so outages don't use up the day.
+async function giveBack() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!store.on()) { if (local.day === day && local.n > 0) local.n--; return; }
+  try { await store.update("limits/plain.json", s => { if (s.day === day && s.n > 0) s.n--; }); } catch (e) { /* the place stays used */ }
 }
 
 module.exports = async (req, res) => {
@@ -56,8 +69,11 @@ module.exports = async (req, res) => {
     // Otherwise write one, within the day's cap, once per server copy per version.
     const made = await memo("plain-" + id + "-" + version, 24 * 3600e3, async () => {
       if (!(await takeDaily())) throw Object.assign(new Error("daily cap"), { status: 503, capped: true });
-      const { text: plain, model } = await writePlain(item.title, text);
-      const data = { id, version, model, at: new Date().toISOString(), text: plain, words: plain.split(/\s+/).length, promptSha256: crypto.createHash("sha256").update(PROMPT).digest("hex").slice(0, 16) };
+      let written;
+      try { written = await writePlain(item.title, text); } catch (e) { await giveBack(); throw e; }
+      const { text: plain, model, cut } = written;
+      const fromSummary = (item.parts || []).length > 0;
+      const data = { id, version, model, at: new Date().toISOString(), text: plain, cut: !!cut, fromSummary, words: plain.split(/\s+/).length, promptSha256: crypto.createHash("sha256").update(PROMPT).digest("hex").slice(0, 16) };
       if (store.on()) { try { await store.write(path, data); } catch (e) { console.error("[plain] save failed", e && e.message); } }
       return data;
     });
