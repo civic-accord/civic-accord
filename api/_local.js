@@ -95,6 +95,14 @@ function pausedNotice(feed) {
   return { id: feed.id, name: feed.name, state: feed.state, url: https(feed.agendas) || https(feed.calendar) || null,
     text: `${feed.name}: automatic meeting updates aren't available right now. Meetings are still held; the county posts agendas on its official site.` };
 }
+// A connected feed that can't be loaded just now (its system is down or refusing requests). Nobody has to add or remove
+// this: it's made fresh on each request that fails, and the meetings themselves take its place once the feed works.
+// It says only what this site knows: its own list is missing, not whether meetings are scheduled.
+const GOV = { county: "county", city: "city", town: "town", township: "township", school: "district" };
+function unreachableNotice(feed) {
+  return { id: feed.id, name: feed.name, state: feed.state, url: https(feed.agendas) || https(feed.calendar) || null,
+    text: `${feed.name}: we can't load this meeting list right now. That doesn't mean there are no meetings. The ${GOV[feed.level] || "government"} posts them on its official calendar.` };
+}
 function dueLocal(index, now, feeds) {
   return feeds.filter(f => SYSTEMS.includes(f.system) && !isPaused(f))
     .map(f => ({ f, e: index[f.id] || {} }))
@@ -103,4 +111,4 @@ function dueLocal(index, now, feeds) {
     .sort((a, b) => (a.e.at || 0) - (b.e.at || 0))
     .map(x => x.f);
 }
-module.exports = { localMeetings, dueLocal, isPaused, pausedNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
+module.exports = { localMeetings, dueLocal, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
