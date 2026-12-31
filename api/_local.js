@@ -15,7 +15,7 @@ const inWindow = (iso, tz) => { const now = new Date(); return iso >= dayIn(now,
 // A meeting the government itself marks as called off isn't listed: nobody should travel to it. This looks for the
 // government's own words in the meeting's name or notice ("CANCELLED - City Council", "Notice of Cancellation"), not for
 // a meeting that is about a cancellation ("Requests for cancellation of taxes").
-const calledOff = t => /\bcancell?ed\b|\bpostponed\b|\brescheduled (to|for)\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting))|\bmeeting cancell?ation\b|\bnotice of (meeting )?cancell?ation\b(?! of (?!([\w,]+ ){0,7}(meeting|session|hearing)))|\bcancell?ation notice\b/i.test(String(t || ""));
+const calledOff = t => /\bcancell?ed\b|\bpostponed\b|\brescheduled (to|for)\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting|(the|this|our) [^:]*\b(meeting|board|commission|council|committee)\b))|\bmeeting cancell?ation\b|\bnotice of (meeting )?cancell?ation\b(?! of (?!([\w,]+ ){0,7}(meeting|session|hearing)))|\bcancell?ation notice\b/i.test(String(t || ""));
 const meeting = (feed, id, body, iso, read, act, summary) => ({
   id, level: "local", kind: "Local meeting", title: `${body}, ${longDate(iso)}`, who: feed.name, summary: summary || "",
   opened: null, closes: null, meets: iso, read: read || feed.calendar, act: act || read || feed.calendar, actLabel: "Meeting page and agenda",
@@ -44,7 +44,7 @@ function parseGranicusFeed(xml, feed) {
 // CivicPlus (CivicEngage) Agenda Center: the public page lists each body's agendas, with the meeting date in each
 // agenda's id ("10202026-602" is October 20, 2026). The list has no start times, so residents are sent to the agenda for
 // that. A date typed in the agenda's title that differs from the listed date is pointed out, not corrected.
-const isSchedule = t => /\b(meeting|meetings|annual) (schedule|calendar|dates)\b|\bschedule of (\w+ ){0,2}meetings\b|\bannual meeting notice\b|\bmay attend\b/i.test(t);
+const isSchedule = t => /\b(meeting|meetings|annual) (schedules?|calendars?|dates)\b|\bannual notice\b|\bschedule of (\w+ ){0,2}meetings\b|\bannual meeting notice\b|\bmay attend\b/i.test(t);
 function parseCivicPlusPage(html, feed) {
   const out = [], host = `https://${feed.host}`, seen = new Set();
   const sections = String(html).split(/<div[^>]+class="[^"]*\blisting\b[^"]*"/).slice(1);
@@ -56,7 +56,7 @@ function parseCivicPlusPage(html, feed) {
       const title = decode(r[3]).replace(/\s*\((PDF|DOCX?)\)\s*$/i, "") || body, shown = title.toLowerCase().startsWith(body.toLowerCase()) ? title : `${body}: ${title}`;
       if ([title, shown].some(t => calledOff(t) || notOpen(t) || notMeeting(t, null) || isSchedule(t))) continue;
       seen.add(id);
-      const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`, said = datesIn(title), clash = said.length && !said.includes(iso);
+      const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`, said = datesIn(title.replace(/\b(posted|amended|revised|updated|added)\b[^A-Za-z0-9]*(on )?[\d\/.-]+/gi, " ")), clash = said.length && !said.includes(iso);
       out.push(meeting(feed, `cp-${feed.id}-${d}-${id}`, shown, iso, read, `${host}/AgendaCenter`, ["Agenda posted", clash ? "The agenda's title gives a different date, so check the agenda" : /\d ?[ap]\.?m\b/i.test(title) ? "" : "The start time is in the agenda"].filter(Boolean).join(" · ")));
     }
   }
