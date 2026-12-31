@@ -122,9 +122,10 @@ test("CivicClerk: called-off, closed, deleted and unpublished meetings are left 
 test("CivicClerk: calendar entries that aren't meetings are left out, and real meetings with similar words stay", t => {
   at(t, "2026-12-31T18:00:00Z");
   const seen = (name, h = "18:00") => parseCivicClerkEvents([ev(1, `2027-01-05T${h}:00Z`, name)], city).length;
-  for (const name of ["City Commission Meeting TEST", "NO WORK SESSION", "No City Council Meeting", "FY2026", "Audit FY2025", "Martin Luther King Jr. Day Holiday", "City Hall Closed", "Wetlands Commission: Executive Session"]) assert.strictEqual(seen(name), 0, name);
+  for (const name of ["City Commission Meeting TEST", "NO WORK SESSION", "No City Council Meeting", "FY2026", "Audit FY2025", "Martin Luther King Jr. Day Holiday", "City Hall Closed", "Airport Commission *RESCHEDULED TO LATER DATE*", "Department Head (not public)", "Wetlands Commission: Executive Session"]) assert.strictEqual(seen(name), 0, name);
   assert.strictEqual(seen("2026 - Planning Board Projects", "23:59"), 0);
-  for (const name of ["Holiday Parade Committee", "Work Session and Executive Session", "FY2027 Budget Hearing", "Water Test Results Hearing", "Northside Council"]) assert.strictEqual(seen(name), 1, name);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T18:00:00Z", "One Time Event", { categoryName: "General" })], city)[0].title, /^Meeting, January 5/);
+  for (const name of ["Holiday Parade Committee", "Work Session and Executive Session", "FY2027 Budget Hearing", "Water Test Results Hearing", "Northside Council", "Rescheduled Regular Meeting"]) assert.strictEqual(seen(name), 1, name);
 });
 test("CivicClerk: a meeting on a federal holiday with no agenda says to check; one with an agenda doesn't", t => {
   at(t, "2026-12-31T18:00:00Z");

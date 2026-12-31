@@ -15,7 +15,7 @@ const inWindow = (iso, tz) => { const now = new Date(); return iso >= dayIn(now,
 // A meeting the government itself marks as called off isn't listed: nobody should travel to it. This looks for the
 // government's own words in the meeting's name or notice ("CANCELLED - City Council", "Notice of Cancellation"), not for
 // a meeting that is about a cancellation ("Requests for cancellation of taxes").
-const calledOff = t => /\bcancell?ed\b|\bpostponed\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting))|\bmeeting cancell?ation\b/i.test(String(t || ""));
+const calledOff = t => /\bcancell?ed\b|\bpostponed\b|\brescheduled (to|for)\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting))|\bmeeting cancell?ation\b/i.test(String(t || ""));
 const meeting = (feed, id, body, iso, read, act, summary) => ({
   id, level: "local", kind: "Local meeting", title: `${body}, ${longDate(iso)}`, who: feed.name, summary: summary || "",
   opened: null, closes: null, meets: iso, read: read || feed.calendar, act: act || read || feed.calendar, actLabel: "Meeting page and agenda",
@@ -67,7 +67,7 @@ function parseCivicPlusPage(html, feed) {
 const clock = t => { const m = /T(\d{2}):(\d{2})/.exec(String(t || "")); if (!m || (m[1] === "00" && m[2] === "00")) return null; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
 const squash = t => decode(t).replace(/^[\s*]+/, "");
 // Not a chance to take part: a session closed to the public, or a notice that members may be at the same event.
-const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|(^|:|-)\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
+const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|\bnot (open to the )?public\b|(^|:|-)\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
 // Entries clerks keep on the calendar that aren't meetings: a test, a note that there's no meeting, a holiday closure, or a
 // folder for a year's files ("FY2026"). An entry at 11:59 PM is a folder too: it's set to the last minute so it sorts last.
 const notMeeting = (name, at) => /\bTEST\b/.test(name) || /^\W*no (\w+ ){0,3}(meeting|session)s?\b/i.test(name) || /^\W*(audit )?FY ?\d{2,4}\W*$/i.test(name) || at === "11:59 PM" ||
@@ -104,7 +104,7 @@ function parseCivicClerkEvents(list, feed) {
     const said = dateInName(name), clash = said && said.iso !== iso;
     if (said && !clash) name = name.replace(said.text, " ").replace(/\s+/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "");
     if (/^one time event$/i.test(name)) name = "";
-    const body = !name ? group || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
+    const body = !name ? (/^general$/i.test(group) ? "" : group) || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
     const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
     const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
     const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : "", !posted && onHoliday(iso) ? "This date is a federal holiday, so check the meeting page" : ""].filter(Boolean).join(" · "));
