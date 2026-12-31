@@ -88,8 +88,17 @@ async function deep(c) {
   const odd = up.filter(i => /(11:59 PM|at 1[12](:00)? ?AM? midnight|at 12:\d\d AM|at [1-5]:\d\d AM|at 1[01]:\d\d PM)|gives a different/.test(i.summary) || /\btest\b|FY ?\d|project|template|placeholder|\bfiles?\b|office closed|holiday|party|training|event\b/i.test(i.title)).slice(0, 6).map(i => i.title + " " + i.summary.slice(0, 26));
   return { up: up.length, withAg: ag.filter(e => ids.has(e.id)).length, ok, okUp, blank, bad: bad.length ? bad : undefined, odd: odd.length ? odd : undefined };
 }
+async function peek(pair) {
+  const [client, id] = pair.split(":"); if (!LIST.some(c => c.client === client) || !/^\d+$/.test(id)) return null;
+  const base = `https://${client}.api.civicclerk.com/v1/`, e = await getJSON(`${base}Events/${id}`), f = (e.publishedFiles || []).find(f => /^agenda$/i.test(f.type || ""));
+  let { t } = await text(`${base}Meetings/GetMeetingFileStream(fileId=${f.fileId},plainText=true)`, 12000);
+  t = t.replace(/\\[rn]/g, " ").replace(/\s+/g, " ").slice(0, 30000);
+  const bits = [...t.matchAll(/.{0,60}\b\d{1,2}(:\d\d)?\s*([ap]\.?\s?m\b).{0,40}|.{0,60}\b\d{1,2}:\d\d\b.{0,40}/gi)].slice(0, 5).map(m => m[0]);
+  return { at: e.startDateTime.slice(0, 16), name: e.eventName, head: t.slice(0, 260), bits };
+}
 module.exports = async (req, res) => {
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
+  if (req.query.peek) { const r = {}; for (const p of String(req.query.peek).split(",").slice(0, 14)) try { r[p] = await peek(p); } catch (e) { r[p] = e.message; } res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
   const q = req.query, from = Number(q.from) || 0, n = Math.min(Number(q.n) || 12, 30), part = q.only ? LIST.filter(c => String(q.only).split(",").includes(c.client)) : LIST.slice(from, from + n), out = {};
   let i = 0; await Promise.all(Array.from({ length: q.mode === "site" ? 6 : 3 }, async () => { while (i < part.length) { const c = part[i++]; try { out[c.client] = q.mode === "site" ? await sites(c) : q.mode === "deep" ? await deep(c) : await portal(c); } catch (e) { out[c.client] = { err: String(e.message).slice(0, 120) }; } } }));
   res.setHeader("Cache-Control", "no-store"); res.status(200).json(out);
