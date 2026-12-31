@@ -79,7 +79,7 @@ Civic Accord reads a system only if it's public without a key or sign-in and its
 
 - A meeting appears once its agenda is posted, so a government with nothing listed may still be meeting. Before adding one, check that its main governing body (council, board, or commission) posts there, not only its committees.
 - The date comes from the Agenda Center's own listing. The listing has no start time, so each entry says the time is in the agenda.
-- Called-off meetings, closed sessions, quorum notices, and yearly schedules are left out. A title that gives a different date is shown with a note to check the agenda.
+- Called-off meetings, closed sessions, quorum notices, and yearly schedules are left out. A title that repeats the listed date is shown without it. A title that gives a different date is shown with a note to check the agenda.
 - Compare at least one upcoming entry with the posted agenda itself, and check the site's robots.txt, before adding a government.
 
 ## How the CivicClerk reader treats a list

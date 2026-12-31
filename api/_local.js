@@ -53,7 +53,7 @@ function parseCivicPlusPage(html, feed) {
     for (const r of sec.matchAll(/<a[^>]+id="(\d{8})-(\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
       const d = r[1], id = r[2], iso = `${d.slice(4, 8)}-${d.slice(0, 2)}-${d.slice(2, 4)}`;
       if (!inWindow(iso, feed.tz) || seen.has(id)) continue;
-      const title = decode(r[3]).replace(/\s*\((PDF|DOCX?)\)\s*$/i, "") || body, shown = title.toLowerCase().startsWith(body.toLowerCase()) ? title : `${body}: ${title}`;
+      const title = decode(r[3]).replace(/\s*\((PDF|DOCX?)\)\s*$/i, "") || body, plain = withoutDate(title, iso) || body, shown = plain.toLowerCase().startsWith(body.toLowerCase()) ? plain : `${body}: ${plain}`;
       if ([title, shown].some(t => calledOff(t) || notOpen(t) || notMeeting(t, null) || isSchedule(t))) continue;
       seen.add(id);
       const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`, said = datesIn(title.replace(/\b(posted|amended|revised|updated|added)\b[^A-Za-z0-9]*(on )?[\d\/.-]+/gi, " ")), clash = said.length && !said.includes(iso);
@@ -62,6 +62,8 @@ function parseCivicPlusPage(html, feed) {
   }
   return out.sort((a, b) => a.meets.localeCompare(b.meets)).slice(0, 50);
 }
+// The date is shown after each title already, so the same date typed inside the title is dropped. A different one stays.
+const withoutDate = (t, iso) => t.replace(/[\s,|(-]*(?:\b(?:on|for|of|for the) )?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day,? )?(\b[A-Za-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d\b|(?<![\d.\/-])\d{1,2}([\/.-])\d{1,2}\2(?:20)?\d\d(?!\d)|(?<!\d)20\d\d([.\/-])\d{1,2}\3\d{1,2}(?!\d))\)?/gi, (all, d) => datesIn(d)[0] === iso ? " " : all).replace(/\s+/g, " ").replace(/\s+([,.;:])/g, "$1").replace(/^[\s,:|-]+|[\s,:|-]+$/g, "");
 // Every date written in a title, as YYYY-MM-DD: "January 5, 2027", "1/5/27", "01-05-2027", "2027.01.04".
 function datesIn(t) {
   const out = [], add = (y, m, d) => { if (m >= 1 && m <= 12 && d >= 1 && d <= 31) out.push(`${String(y).length === 2 ? "20" + y : y}-${pad(Number(m))}-${pad(Number(d))}`); };
