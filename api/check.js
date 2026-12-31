@@ -43,7 +43,7 @@ async function site(c, start) {
     for (const g of got) {
       if (!g) continue;
       const { l, p } = g; host = host || new URL(p.url).hostname.replace(/^www\./, "");
-      if (want.test(p.t) || want.test(p.url)) return { ok: p.url.split("#")[0] };
+      if (want.test(p.t) || want.test(p.url)) return { ok: p.url.split("#")[0], ...(want.test(p.url) ? { via: l.u, home: start } : {}) };
       if (l.d >= 3) continue;
       for (const m of p.t.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
         let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), p.url); } catch (e) { continue; }
@@ -183,6 +183,16 @@ async function cpDeep([slug, dom]) {
   return { row: [slug, host, (mainN.length ? "M" + mainN.length : "M0"), await robots(host), items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
 }
 module.exports = async (req, res) => {
+  if (req.query.ev) { // for named governments: which governing-body agendas are posted, and the full wording of any clash
+    const N = require("../registry/cp.json"), out = {}, want = String(req.query.ev).split(","); let i = 0;
+    await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (i < want.length) { const w = want[i++], n = N.find(x => x[0] === w); if (!n) continue; try {
+      const r = await text(`https://${n[1].split(".").length === 2 ? "www." : ""}${n[1]}/AgendaCenter`, 12000), host = new URL(r.url).hostname, c = readCenter(r.t), items = parseCivicPlusPage(r.t, { id: "x", host, tz: "America/New_York" });
+      const isMain = x => /council|commissioners|board of (the )?(alder|select|supervis|trustee|mayor|director|manager)|supervisors|trustees|select ?board|alder|(city|town|county|village|borough|township) (commission|board)|commissioners. court|legislature|commission meeting/i.test(x.body + " " + x.ti) && !/zoning|adjust|appeal|review|planning|library|school|aging|arts|cultur|youth/i.test(x.body);
+      const e = { gov: [...c.up, ...c.past].filter(isMain).slice(0, 4).map(x => `${x.iso.slice(5)} ${x.body.slice(0, 40)}: ${x.ti.slice(0, 50)}`), clash: [] };
+      for (const x of items) { let ds = []; if (/different date/.test(x.summary)) e.clash.push("T " + x.title.slice(0, 160) + " [" + x.meets + "]"); if (items.indexOf(x) < 14) { try { const a = await agendaText(x.read); ds = allDates(a.t); if (ds.length && !ds.includes(x.meets)) e.clash.push(`D ${x.title.slice(0, 70)} [${x.meets}] ` + a.t.slice(0, 260)); } catch (err) {} } }
+      out[w] = e; } catch (e) { out[w] = e.message; } } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(out);
+  }
   if (req.query.cpd) {
     const N = require("../registry/cp.json"), a = Number(req.query.cpd) - 1, part = req.query.only ? N.filter(x => String(req.query.only).split(",").includes(x[0])) : N.slice(a, a + 100), why = {}, rows = [], bad = {}; let i = 0;
     await Promise.all(Array.from({ length: 12 }, async () => { while (i < part.length) { const n = part[i++]; let r; try { r = await cpDeep(n); } catch (e) { r = { why: "ERR " + String(e.message).slice(0, 40) }; } if (r.why) { why[r.why] = (why[r.why] || 0) + 1; continue; } rows.push(r.row); if (r.bad) bad[n[0]] = r.bad; } }));
