@@ -122,7 +122,7 @@ module.exports = async (req, res) => {
       const un = (d.unavailable || []).map(x => x.id); r.unavailable.push(...un); r.errors.push(...(d.errors || []).map(e => st + ": " + String(e.label || JSON.stringify(e)).slice(0, 90)));
       for (const f of F.filter(f => f.state === st)) { if (un.includes(f.id)) continue; const its = d.items.filter(x => x.localId === f.id), src = (d.sources || []).find(x => x.label.startsWith(f.name + ":")); r.items += its.length; by[f.id] = its.length;
         if (!(d.local || []).some(l => l.id === f.id) || !src) r.missing.push(f.id); else { r.ok++; if (!its.length) r.zero.push(f.id); const h = String(src.at).slice(11, 15) + "x"; r.ages[h] = (r.ages[h] || 0) + 1; }
-        for (const x of its) if (/\bTEST\b|^FY ?\d|holiday|11:59 PM|not public/i.test(x.title + x.summary)) r.odd.push(f.id + " " + x.title + " | " + x.summary.slice(-70)); }
+        for (const x of its) if (/\bTEST\b|^(audit )?FY ?\d|holiday|11:59 PM|not public|executive session|closed|\bno (meeting|session)|resched|project/i.test(x.title + x.summary.replace("federal holiday",""))) r.odd.push(f.id + " " + x.title + " | " + x.summary.slice(-70)); }
     } catch (e) { r.errors.push(st + " " + e.message); } } }));
     r.odd = r.odd.length > 12 ? [r.odd.length, ...r.odd.slice(0, 12)] : r.odd; r.first38 = Object.fromEntries(F.slice(0, 38).map(f => [f.id, by[f.id]])); res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r);
   }
