@@ -225,6 +225,13 @@ module.exports = async (req, res) => {
     } catch (e) { r[f.id] = e.message; } } }));
     return res.status(200).json(r);
   }
+  if (req.query.look) { // status, headers and start of a few fixed public pages, to learn what a system allows
+    const H = ["pub-orinda", "pub-capecoral", "pub-clarkcounty", "pub-abilene", "pub-ottawa", "pub-hamilton", "pub-london", "epublishing"].map(h => h + ".escribemeetings.com"), P = { robots: "/robots.txt", home: "/" }, out = {};
+    const T = req.query.look === "vendor" ? ["https://www.escribemeetings.com/robots.txt", "https://www.escribemeetings.com/", "https://www.escribemeetings.com/terms-of-use/", "https://www.escribemeetings.com/terms-of-service/", "https://www.escribemeetings.com/privacy-policy/"] : H.map(h => `https://${h}${P[req.query.look] || "/"}`);
+    await Promise.all(T.map(async u => { try { const r = await fetch(u, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(12000) }), t = await r.text(); const words = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      out[u] = { s: r.status, url: r.url === u ? undefined : r.url, server: r.headers.get("server"), type: r.headers.get("content-type"), len: t.length, start: (/robots/.test(u) ? t : words).slice(0, req.query.look === "robots" ? 500 : 350), legal: [...t.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]{0,120}?)<\/a>/gi)].map(m => [m[2].replace(/<[^>]+>/g, " ").trim(), m[1]]).filter(x => /term|condition|legal|privacy|policy|disclaim|copyright|api|open data|rss|ical|subscribe/i.test(x.join(" "))).slice(0, 8) }; } catch (e) { out[u] = String(e.message).slice(0, 80); } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(out);
+  }
   if (req.query.live2) { // counts on the public site, by government: a = the first 138, b = the 207 added
     const F = require("../registry/local-feeds.json").feeds, S = [...new Set(F.map(f => f.state))], r = { a: {}, b: {}, aMeet: 0, bMeet: 0, missing: [], unavailable: [], errors: [], slow: [], oldest: null, dewitt: [], gone: [] }; let i = 0;
     await Promise.all([0, 1, 2].map(async () => { while (i < S.length) { const st = S[i++], t0 = Date.now(); try {
