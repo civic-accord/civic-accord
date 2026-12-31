@@ -96,9 +96,15 @@ async function peek(pair) {
   const bits = [...t.matchAll(/.{0,60}\b\d{1,2}(:\d\d)?\s*([ap]\.?\s?m\b).{0,40}|.{0,60}\b\d{1,2}:\d\d\b.{0,40}/gi)].slice(0, 5).map(m => m[0]);
   return { at: e.startDateTime.slice(0, 16), name: e.eventName, head: t.slice(0, 260), bits };
 }
+async function titles(c) {
+  const { localMeetings } = require("./_local"), items = await localMeetings(c, getJSON, null), by = new Map();
+  for (const i of items) { const [, body, d] = /^(.*), \w+ (\d+), \d{4}$/.exec(i.title), h = (/at (.*?) local/.exec(i.summary) || [])[1] || "?", k = body.slice(0, 70); const note = /different|holiday/.test(i.summary) ? "!" : ""; by.set(k, (by.get(k) || "") + ` ${d}${note}@${h.replace(":00", "").replace(" ", "")}`); }
+  return [...by].map(([k, v]) => k + v);
+}
 module.exports = async (req, res) => {
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
   if (req.query.peek) { const r = {}; for (const p of String(req.query.peek).split(",").slice(0, 14)) try { r[p] = await peek(p); } catch (e) { r[p] = e.message; } res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
+  if (req.query.titles) { const F = require("../registry/local-feeds.json").feeds.slice(38), a = Number(req.query.titles) - 1, part = F.slice(a, a + 25), r = {}; let i = 0; await Promise.all([0, 1, 2].map(async () => { while (i < part.length) { const c = part[i++]; try { r[c.client] = await titles(c); } catch (e) { r[c.client] = e.message; } } })); return res.status(200).json(r); }
   const q = req.query, from = Number(q.from) || 0, n = Math.min(Number(q.n) || 12, 30), part = q.only ? LIST.filter(c => String(q.only).split(",").includes(c.client)) : LIST.slice(from, from + n), out = {};
   let i = 0; await Promise.all(Array.from({ length: q.mode === "site" ? 6 : 3 }, async () => { while (i < part.length) { const c = part[i++]; try { out[c.client] = q.mode === "site" ? await sites(c) : q.mode === "deep" ? await deep(c) : await portal(c); } catch (e) { out[c.client] = { err: String(e.message).slice(0, 120) }; } } }));
   res.setHeader("Cache-Control", "no-store"); res.status(200).json(out);
