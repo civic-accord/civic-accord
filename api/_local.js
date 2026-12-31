@@ -15,7 +15,7 @@ const inWindow = (iso, tz) => { const now = new Date(); return iso >= dayIn(now,
 // A meeting the government itself marks as called off isn't listed: nobody should travel to it. This looks for the
 // government's own words in the meeting's name or notice ("CANCELLED - City Council", "Notice of Cancellation"), not for
 // a meeting that is about a cancellation ("Requests for cancellation of taxes").
-const calledOff = t => /\bcancell?ed\b|\bpostponed\b|\brescheduled (to|for)\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting))|\bmeeting cancell?ation\b/i.test(String(t || ""));
+const calledOff = t => /\bcancell?ed\b|\bpostponed\b|\brescheduled (to|for)\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting|(the|this|our) [^:]*\b(meeting|board|commission|council|committee)\b))|\bmeeting cancell?ation\b|\bnotice of (meeting )?cancell?ation\b(?! of (?!([\w,]+ ){0,7}(meeting|session|hearing)))|\bcancell?ation notice\b/i.test(String(t || ""));
 const meeting = (feed, id, body, iso, read, act, summary) => ({
   id, level: "local", kind: "Local meeting", title: `${body}, ${longDate(iso)}`, who: feed.name, summary: summary || "",
   opened: null, closes: null, meets: iso, read: read || feed.calendar, act: act || read || feed.calendar, actLabel: "Meeting page and agenda",
@@ -42,22 +42,35 @@ function parseGranicusFeed(xml, feed) {
 }
 
 // CivicPlus (CivicEngage) Agenda Center: the public page lists each body's agendas, with the meeting date in each
-// agenda's id ("10202026-602" is October 20, 2026).
+// agenda's id ("10202026-602" is October 20, 2026). The list has no start times, so residents are sent to the agenda for
+// that. A date typed in the agenda's title that differs from the listed date is pointed out, not corrected.
+const isSchedule = t => /\b(meeting|meetings|annual) (schedules?|calendars?|dates)\b|\bannual notice\b|\bschedule of (\w+ ){0,2}meetings\b|\bannual meeting notice\b|\bmay attend\b/i.test(t);
 function parseCivicPlusPage(html, feed) {
-  const out = [], host = `https://${feed.host}`;
+  const out = [], host = `https://${feed.host}`, seen = new Set();
   const sections = String(html).split(/<div[^>]+class="[^"]*\blisting\b[^"]*"/).slice(1);
   for (const sec of sections) {
-    const body = decode((sec.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1]) || "Meeting";
+    const body = decode((sec.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1]).replace(/^[\W_]+(?=\w)/, "") || "Meeting";
     for (const r of sec.matchAll(/<a[^>]+id="(\d{8})-(\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
       const d = r[1], id = r[2], iso = `${d.slice(4, 8)}-${d.slice(0, 2)}-${d.slice(2, 4)}`;
-      if (!inWindow(iso, feed.tz)) continue;
-      const title = decode(r[3]) || body;
-      if (calledOff(title)) continue;
-      const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`;
-      out.push(meeting(feed, `cp-${feed.id}-${d}-${id}`, title.startsWith(body) ? title : `${body}: ${title}`, iso, read, `${host}/AgendaCenter`));
+      if (!inWindow(iso, feed.tz) || seen.has(id)) continue;
+      const title = decode(r[3]).replace(/\s*\((PDF|DOCX?)\)\s*$/i, "") || body, plain = withoutDate(title, iso) || body, shown = plain.toLowerCase().startsWith(body.toLowerCase()) ? plain : `${body}: ${plain}`;
+      if ([title, shown].some(t => calledOff(t) || notOpen(t) || notMeeting(t, null) || isSchedule(t))) continue;
+      seen.add(id);
+      const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`, said = datesIn(title.replace(/\b(posted|amended|revised|updated|added)\b[^A-Za-z0-9]*(on )?[\d\/.-]+/gi, " ")), clash = said.length && !said.includes(iso);
+      out.push(meeting(feed, `cp-${feed.id}-${d}-${id}`, shown, iso, read, `${host}/AgendaCenter`, ["Agenda posted", clash ? "The agenda's title gives a different date, so check the agenda" : /\d ?[ap]\.?m\b/i.test(title) ? "" : "The start time is in the agenda"].filter(Boolean).join(" · ")));
     }
   }
   return out.sort((a, b) => a.meets.localeCompare(b.meets)).slice(0, 50);
+}
+// The date is shown after each title already, so the same date typed inside the title is dropped. A different one stays.
+const withoutDate = (t, iso) => t.replace(/[\s,|(-]*(?:\b(?:on|for|of|for the) )?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day,? )?(\b[A-Za-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? 20\d\d\b|(?<![\d.\/-])\d{1,2}([\/.-])\d{1,2}\2(?:20)?\d\d(?!\d)|(?<!\d)20\d\d([.\/-])\d{1,2}\3\d{1,2}(?!\d))\)?/gi, (all, d) => datesIn(d)[0] === iso ? " " : all).replace(/\s+/g, " ").replace(/\s+([,.;:])/g, "$1").replace(/^[\s,:|-]+|[\s,:|-]+$/g, "");
+// Every date written in a title, as YYYY-MM-DD: "January 5, 2027", "1/5/27", "01-05-2027", "2027.01.04".
+function datesIn(t) {
+  const out = [], add = (y, m, d) => { if (m >= 1 && m <= 12 && d >= 1 && d <= 31) out.push(`${String(y).length === 2 ? "20" + y : y}-${pad(Number(m))}-${pad(Number(d))}`); };
+  for (const m of String(t).matchAll(/\b([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (20\d\d)\b/g)) add(m[3], MONTHS[m[1].toLowerCase().slice(0, 3)] || 0, m[2]);
+  for (const m of String(t).matchAll(/(?<![\d.\/-])(\d{1,2})([\/.-])(\d{1,2})\2((?:20)?\d\d)(?!\d)/g)) add(m[4], m[1], m[3]);
+  for (const m of String(t).matchAll(/(?<!\d)(20\d\d)([.\/-])(\d{1,2})\2(\d{1,2})(?!\d)/g)) add(m[1], m[3], m[4]);
+  return [...new Set(out)];
 }
 
 // CivicClerk: the public list behind each government's own portal page (<client>.portal.civicclerk.com), as JSON, with no
@@ -105,9 +118,12 @@ function parseCivicClerkEvents(list, feed) {
     if (said && !clash) name = name.replace(said.text, " ").replace(/\s+/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "");
     if (/^one time event$/i.test(name)) name = "";
     const body = !name ? (/^general$/i.test(group) ? "" : group) || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
+    // The group can carry the same words as a name ("Department Head (not public)"), so what's shown is checked too.
+    if (notOpen(body) || notMeeting(body, null)) continue;
     const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
-    const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
-    const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : "", !posted && onHoliday(iso) ? "This date is a federal holiday, so check the meeting page" : ""].filter(Boolean).join(" · "));
+    // A start between midnight and 6 AM is a slip in the portal (3:30 AM for 3:30 PM), so the time isn't passed on.
+    const listed = clock(e.startDateTime), slip = /^(12|[1-5]):\d\d AM$/.test(listed || ""), at = slip ? null : listed, page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
+    const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : slip ? "The listed start time looks wrong, so check the meeting page" : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : "", !posted && onHoliday(iso) ? "This date is a federal holiday, so check the meeting page" : ""].filter(Boolean).join(" · "));
     // Some portals carry the same meeting twice. One is enough, and the one with the agenda is the useful one.
     const same = `${body}|${iso}|${at}`.toLowerCase(), had = out.get(same);
     if (!had || (posted && !had.posted)) out.set(same, { m, posted });
@@ -213,4 +229,4 @@ async function downloadAll(feeds, one, keepGoing = () => true) {
 }
 // Saved lists are kept in one file per state, so a visit reads one file however many governments are connected.
 const savedPath = st => `local/by-state/${st}.json`, INDEX = "local/index-2.json";
-module.exports = { onHoliday, localMeetings, dueLocal, downloadAll, savedPath, INDEX, calledOff, parseCivicClerkEvents, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
+module.exports = { onHoliday, localMeetings, dueLocal, downloadAll, savedPath, INDEX, calledOff, parseCivicClerkEvents, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, datesIn, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };

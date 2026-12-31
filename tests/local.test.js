@@ -19,7 +19,7 @@ test("a feed that just failed waits 30 minutes before another try", () => {
 });
 
 // Readers for other agenda systems, on captured samples. Dates are chosen relative to "now" so the 30-day window holds.
-const { parseGranicusFeed, parseCivicPlusPage } = require("../api/_local.js");
+const { parseGranicusFeed, parseCivicPlusPage, datesIn } = require("../api/_local.js");
 const soon = n => { const d = new Date(Date.now() + n * 864e5); return d; };
 const mon = d => d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
 const iso = d => d.toISOString().slice(0, 10);
@@ -54,6 +54,21 @@ test("CivicPlus Agenda Center: body from the section heading, date from the agen
   assert.strictEqual(out[0].title, `City Council Regular Session at 7 p.m., ${new Date(iso(a) + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}`);
   assert.strictEqual(out[0].read, `https://nevadamo.gov/AgendaCenter/ViewFile/Agenda/_${mmddyyyy(a)}-602`);
   assert.ok(out[1].title.startsWith("Planning Commission: Regular meeting"));
+  assert.strictEqual(out[1].summary, "Agenda posted");
+});
+test("CivicPlus Agenda Center: called-off meetings, quorum notices, closed sessions and yearly schedules are left out; a different date in the title is pointed out", () => {
+  const a = soon(4), b = soon(9), us = d => `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear()}`, long = d => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const feed = { id: "xx-town", name: "Town", state: "MO", placeId: "2951932", system: "civicplus", host: "town.gov", calendar: "https://town.gov/AgendaCenter", tz: "UTC" };
+  const read = titles => parseCivicPlusPage(`<div class="listing"><h2>Town Council</h2>${titles.map((t, i) => `<a id="${mmddyyyy(a)}-${700 + i}" href="/x">${t}</a>`).join("")}</div>`, feed);
+  for (const t of [`Notice of Cancellation of the ${long(a)} Regular Town Council Meeting`, "Regular Meeting Notice of Cancelation", "Notice of Cancelation - City Council Meeting", "Board of Adjustment Cancellation Notice (PDF)", "Regular Meeting - CANCELED", "Notice of Potential Quorum", "Closed Session of the City Council", "City Council 2027 Meeting Schedule", "2027 Annual Meeting Notice", "Notice of 2027 Meeting Schedules", "2027 Annual Notice of Regular Meetings", `Cancelation of the Zoning Board of Appeals ${us(a)}`]) assert.strictEqual(read([t]).length, 0, t);
+  for (const t of ["Regular Meeting", "Notice of Cancellation of Taxes", "Annual Meeting of the Town", "Board Meeting to Schedule Hearings"]) assert.strictEqual(read([t]).length, 1, t);
+  assert.strictEqual(read([`Regular Meeting ${us(a)}`])[0].summary, "Agenda posted · The start time is in the agenda");
+  assert.strictEqual(read([`Select Board - POSTED ${us(b)} @ 11:49 a.m.`])[0].summary, "Agenda posted");
+  assert.match(read([`Regular Meeting ${us(b)}`])[0].summary, /gives a different date, so check the agenda/);
+  assert.strictEqual(read(["Work Session (PDF)"])[0].title, `Town Council: Work Session, ${long(a)}`);
+  for (const [t, want] of [[`Regular Meeting Agenda - ${long(a)}`, "Regular Meeting Agenda"], [`${us(a)} Regular Meeting`, "Regular Meeting"], [`${long(a)}, Regular Meeting`, "Regular Meeting"], [`${long(a)}`, "Town Council"], [`Hearing on ${us(a)} at 6 p.m.`, "Hearing at 6 p.m."]]) assert.strictEqual(read([t])[0].title, `${want === "Town Council" ? want : "Town Council: " + want}, ${long(a)}`);
+  assert.ok(read([`Regular Meeting ${us(b)}`])[0].title.includes(us(b)));
+  assert.deepStrictEqual(datesIn("Jan. 11, 2027, 1.12.27 and 2027-01-13"), ["2027-01-11", "2027-01-12", "2027-01-13"]);
 });
 
 // A paused feed: the government changed agenda systems and the new one isn't readable yet. While paused, nothing is
@@ -124,7 +139,10 @@ test("CivicClerk: calendar entries that aren't meetings are left out, and real m
   const seen = (name, h = "18:00") => parseCivicClerkEvents([ev(1, `2027-01-05T${h}:00Z`, name)], city).length;
   for (const name of ["City Commission Meeting TEST", "NO WORK SESSION", "No City Council Meeting", "FY2026", "Audit FY2025", "Martin Luther King Jr. Day Holiday", "City Hall Closed", "Airport Commission *RESCHEDULED TO LATER DATE*", "Department Head (not public)", "Wetlands Commission: Executive Session"]) assert.strictEqual(seen(name), 0, name);
   assert.strictEqual(seen("2026 - Planning Board Projects", "23:59"), 0);
+  assert.strictEqual(parseCivicClerkEvents([ev(1, "2027-01-21T09:00:00Z", "One Time Event", { categoryName: "Department Head (not public)" })], city).length, 0);
   assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T18:00:00Z", "One Time Event", { categoryName: "General" })], city)[0].title, /^Meeting, January 5/);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T03:30:00Z", "Improvement Authority")], city)[0].summary, /^The listed start time looks wrong, so check the meeting page/);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T06:30:00Z", "Breakfast Session")], city)[0].summary, /^Meets at 6:30 AM/);
   for (const name of ["Holiday Parade Committee", "Work Session and Executive Session", "FY2027 Budget Hearing", "Water Test Results Hearing", "Northside Council", "Rescheduled Regular Meeting"]) assert.strictEqual(seen(name), 1, name);
 });
 test("CivicClerk: a meeting on a federal holiday with no agenda says to check; one with an agenda doesn't", t => {
