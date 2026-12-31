@@ -105,6 +105,8 @@ function parseCivicClerkEvents(list, feed) {
     if (said && !clash) name = name.replace(said.text, " ").replace(/\s+/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "");
     if (/^one time event$/i.test(name)) name = "";
     const body = !name ? (/^general$/i.test(group) ? "" : group) || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
+    // The group can carry the same words as a name ("Department Head (not public)"), so what's shown is checked too.
+    if (notOpen(body) || notMeeting(body, null)) continue;
     const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
     const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
     const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : "", !posted && onHoliday(iso) ? "This date is a federal holiday, so check the meeting page" : ""].filter(Boolean).join(" · "));
