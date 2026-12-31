@@ -24,7 +24,8 @@ async function stateBills(key, st, out, getJSON, loadSessions) {
   const daysSince = d => (Date.parse(today + "T00:00:00Z") - Date.parse(d.slice(0, 10) + "T00:00:00Z")) / 864e5;
   const active = started.filter(x => x.end_date ? x.end_date.slice(0, 10) >= today
       : special(x) ? daysSince(x.start_date) <= 60
-      : !started.some(y => !special(y) && y.start_date > x.start_date))
+      // Regular sessions run at most two years (many are biennial), so one with no end date stops counting after that.
+      : !started.some(y => !special(y) && y.start_date > x.start_date) && daysSince(x.start_date) <= 761)
     // The regular session first, so its bills aren't hidden by a special session running at the same time.
     .sort((a, b) => (special(a) - special(b)) || b.start_date.localeCompare(a.start_date));
   out.inSession = active.length > 0;

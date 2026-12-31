@@ -9,7 +9,7 @@ const GKEY="civicaccord-geo", DKEY="civicaccord-districts";
 const FROM=(()=>{const f=new URLSearchParams(location.search).get("from")||"";return /^[A-Za-z0-9._:\/-]{3,120}$/.test(f)?f:null})();
 if(FROM){const b=$("back");b.hidden=false;b.innerHTML=`<a href="item.html?id=${encodeURIComponent(FROM)}" style="color:var(--koa)">← Back to the issue</a>`;}
 
-function contacts(p){return [p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:"",safe(p.contact)?`<a href="${esc(p.contact)}" target="_blank" rel="noopener">Contact form</a>`:"",
+function contacts(p){return [p.email?`<a href="mailto:${esc(encodeURIComponent(p.email))}">${esc(p.email)}</a>`:"",safe(p.contact)?`<a href="${esc(p.contact)}" target="_blank" rel="noopener">Contact form</a>`:"",
   safe(p.url)?`<a href="${esc(p.url)}" target="_blank" rel="noopener">Official website</a>`:"",p.phone?`<a href="tel:${esc(String(p.phone).replace(/[^0-9+]/g,""))}">${esc(p.phone)}</a>`:""].filter(Boolean).join(" · ")}
 
 async function show(geo,fromSaved){
