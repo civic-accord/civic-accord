@@ -20,10 +20,14 @@ const refused = async () => ({ ok: false, status: 403, json: async () => ({}) })
 const day = new Date().toLocaleDateString("en-CA", { timeZone: oakland.tz });
 const answers = async () => ({ ok: true, status: 200, json: async () => [{ EventId: 7, EventBodyName: "City Council", EventDate: day + "T00:00:00", EventInSiteURL: "https://oakland.legistar.com/x" }] });
 
+// With no saved lists, as here, a visit asks at most 12 agenda systems itself; the scheduled download fills in the rest.
+const LIVE_MAX = 12, waiting = Math.max(0, feeds.filter(f => f.state === "CA" && !f.paused).length - LIVE_MAX);
+const oaklandNotices = out => { assert.ok(out.unavailable.filter(u => u.id !== "ca-oakland").length <= waiting, "only lists past the limit wait"); return out.unavailable.filter(u => u.id === "ca-oakland"); };
+
 test("Oakland refused: a notice with the city's calendar instead of an error, and the cause still goes to the server log", async () => {
   const { out, cache, logged } = await openCA(refused);
   assert.deepStrictEqual(out.errors, []);
-  assert.deepStrictEqual(out.unavailable.map(u => [u.id, u.url]), [["ca-oakland", "https://oakland.legistar.com/Calendar.aspx"]]);
+  assert.deepStrictEqual(oaklandNotices(out).map(u => [u.id, u.url]), [["ca-oakland", "https://oakland.legistar.com/Calendar.aspx"]]);
   assert.strictEqual(cache, "public, s-maxage=120");
   assert.ok(logged.some(l => /403 from webapi\.legistar\.com/.test(l)));
 });
@@ -34,7 +38,7 @@ test("every connected government in the state is named, so a resident can find t
 });
 test("Oakland answering again: the meetings are listed and the notice is gone, with nothing to switch off", async () => {
   const { out } = await openCA(answers);
-  assert.deepStrictEqual(out.unavailable, []);
+  assert.deepStrictEqual(oaklandNotices(out), []);
   assert.ok(out.items.some(i => i.localId === "ca-oakland" && i.title.startsWith("City Council")));
 });
 test("the notice is true for every connected government, whatever its level", () => {
