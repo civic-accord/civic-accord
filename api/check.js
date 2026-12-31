@@ -183,6 +183,15 @@ async function cpDeep([slug, dom]) {
   return { row: [slug, host, (mainN.length ? "M" + mainN.length : "M0"), await robots(host), items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
 }
 module.exports = async (req, res) => {
+  if (req.query.b3) { // every new entry, read exactly as the site reads it
+    const { localMeetings } = require("./_local"), { getText } = require("./_shared"), a = Number(req.query.b3) - 1, F = require("../registry/local-feeds.json").feeds.slice(138).slice(a, a + 70), r = { ok: 0, items: 0, zero: [], err: {}, odd: [], n: {}, slow: [] }; let i = 0;
+    await Promise.all(Array.from({ length: 10 }, async () => { while (i < F.length) { const f = F[i++], t0 = Date.now(); try {
+      const its = await localMeetings(f, getJSON, u => getText(u, 15000)); r.ok++; r.items += its.length; r.n[f.id] = its.length; if (!its.length) r.zero.push(f.id); if (Date.now() - t0 > 6000) r.slow.push(f.id + " " + (Date.now() - t0));
+      const ids = new Set(its.map(x => x.id)); if (ids.size !== its.length) r.odd.push(f.id + " DUP IDS");
+      for (const x of its) if (/different|wrong|holiday/.test(x.summary) || /\b(TEST|cancel|schedule|quorum|closed|draft|template|notice of|minutes|tentative)\b/i.test(x.title) || x.title.length > 170) r.odd.push(f.id + ": " + x.title.slice(0, 130) + (/(different|wrong|holiday)/.test(x.summary) ? " ##" + RegExp.$1 : ""));
+    } catch (e) { r.err[f.id] = String(e.message).slice(0, 60); } } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r);
+  }
   if (req.query.sub) { // county subdivisions from the Census Bureau's own map service: ST:Name,ST:Name
     const base = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer", out = {}, L = (await getJSON(base + "?f=json")).layers, id = (L.find(l => /^County Subdivisions$/i.test(l.name)) || {}).id; out.layer = [id, L.slice(0, 6).map(l => l.id + l.name).join("|")];
     for (const q of String(req.query.sub).split(",")) { const [st, n] = q.split(":"); try { const j = await getJSON(`${base}/${id}/query?f=json&returnGeometry=false&outFields=GEOID,NAME,FUNCSTAT&where=${encodeURIComponent(`STATE='${st}' AND BASENAME='${n.replace(/_/g, " ")}'`)}`); out[q] = (j.features || []).map(f => Object.values(f.attributes).join(" ")); } catch (e) { out[q] = e.message; } }
