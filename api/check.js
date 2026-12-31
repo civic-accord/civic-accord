@@ -225,6 +225,13 @@ module.exports = async (req, res) => {
     } catch (e) { r[f.id] = e.message; } } }));
     return res.status(200).json(r);
   }
+  if (req.query.text) { // the words of a fixed public page, to read its terms in full; or the parts of a portal page around a word
+    const U = { terms: "https://www.escribemeetings.com/terms-of-use/", privacy: "https://www.escribemeetings.com/privacy-policy/", cape: "https://pub-capecoral.escribemeetings.com/", clark: "https://pub-clarkcounty.escribemeetings.com/", ottawa: "https://pub-ottawa.escribemeetings.com/", demo: "https://epublishing.escribemeetings.com/" }[req.query.text];
+    const r = await fetch(U, { headers: UA, signal: AbortSignal.timeout(20000) }), t = await r.text(), w = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&#8217;/g, "'").replace(/\s+/g, " ");
+    res.setHeader("Cache-Control", "no-store");
+    if (req.query.q) return res.status(200).json([...t.matchAll(new RegExp(req.query.q, "gi"))].slice(0, +req.query.n || 6).map(m => t.slice(Math.max(0, m.index - 200), m.index + (+req.query.len || 600))));
+    const at = +req.query.at || Math.max(0, w.search(/THIS PAGE OUTLINES|Effective|robots|scrap/i) - 200); return res.status(200).send(w.length + " " + w.slice(at, at + 9000));
+  }
   if (req.query.look) { // status, headers and start of a few fixed public pages, to learn what a system allows
     const H = ["pub-orinda", "pub-capecoral", "pub-clarkcounty", "pub-abilene", "pub-ottawa", "pub-hamilton", "pub-london", "epublishing"].map(h => h + ".escribemeetings.com"), P = { robots: "/robots.txt", home: "/" }, out = {};
     const T = req.query.look === "vendor" ? ["https://www.escribemeetings.com/robots.txt", "https://www.escribemeetings.com/", "https://www.escribemeetings.com/terms-of-use/", "https://www.escribemeetings.com/terms-of-service/", "https://www.escribemeetings.com/privacy-policy/"] : H.map(h => `https://${h}${P[req.query.look] || "/"}`);
@@ -238,7 +245,7 @@ module.exports = async (req, res) => {
       const d = await (await fetch("https://civicaccord.org/api/open?state=" + st, { headers: UA, signal: AbortSignal.timeout(40000) })).json(); if (Date.now() - t0 > 5000) r.slow.push(st + (Date.now() - t0));
       const un = (d.unavailable || []).map(x => x.id), here = new Set((d.local || []).map(l => l.id)); r.unavailable.push(...un); r.errors.push(...(d.errors || []).map(e => st + ": " + String(e.label || JSON.stringify(e)).slice(0, 80)));
       F.forEach((f, k) => { if (f.state !== st) return; if (!here.has(f.id)) return void r.missing.push(f.id); const n = d.items.filter(x => x.localId === f.id).length, g = k < 138 ? "a" : "b", src = (d.sources || []).find(x => x.label.startsWith(f.name + ":")); if (!un.includes(f.id)) { r[g][f.id] = n; r[g + "Meet"] += n; if (src && (!r.oldest || src.at < r.oldest)) r.oldest = src.at; } });
-      if (st === "NY") r.dewitt = d.items.filter(x => x.localId === "ny-dewitt").map(x => x.title);
+      if (st === "NY") r.dewitt = d.items.filter(x => x.localId === "ny-de-witt").map(x => x.title);
     } catch (e) { r.errors.push(st + " " + e.message); } } }));
     r.aLoaded = Object.keys(r.a).length; r.bLoaded = Object.keys(r.b).length; r.bZero = Object.keys(r.b).filter(k => !r.b[k]); r.missingN = r.missing.length; if (r.missing.length > 20) r.missing = r.missing.slice(0, 5); if (!req.query.full) delete r.b; r.at = new Date().toISOString();
     res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r);
