@@ -139,6 +139,8 @@ test("CivicClerk: calendar entries that aren't meetings are left out, and real m
   assert.strictEqual(seen("2026 - Planning Board Projects", "23:59"), 0);
   assert.strictEqual(parseCivicClerkEvents([ev(1, "2027-01-21T09:00:00Z", "One Time Event", { categoryName: "Department Head (not public)" })], city).length, 0);
   assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T18:00:00Z", "One Time Event", { categoryName: "General" })], city)[0].title, /^Meeting, January 5/);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T03:30:00Z", "Improvement Authority")], city)[0].summary, /^The listed start time looks wrong, so check the meeting page/);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T06:30:00Z", "Breakfast Session")], city)[0].summary, /^Meets at 6:30 AM/);
   for (const name of ["Holiday Parade Committee", "Work Session and Executive Session", "FY2027 Budget Hearing", "Water Test Results Hearing", "Northside Council", "Rescheduled Regular Meeting"]) assert.strictEqual(seen(name), 1, name);
 });
 test("CivicClerk: a meeting on a federal holiday with no agenda says to check; one with an agenda doesn't", t => {
