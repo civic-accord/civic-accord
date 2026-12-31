@@ -8,12 +8,13 @@ const { canonical, memo, asOf, isStale, onlyRead, publicError, getJSON: get, get
 const { STATE_NAMES, stateBills } = require("./_states");
 const { CONGRESS_ENDED, currentCongress } = require("./_final");
 const store = require("./_store");
-const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS, isPaused, pausedNotice, unreachableNotice } = require("./_local");
+const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS, isPaused, pausedNotice, unreachableNotice, savedPath } = require("./_local");
 // Open States' free tier allows 10 requests a minute. Each server copy stays at 8 or fewer.
 const LIMITS = { "v3.openstates.org": 8 };
 const getJSON = (url, headers) => get(url, headers, LIMITS);
 const LOCAL = require("../registry/local-feeds.json").feeds;
 const localMeetings = feed => readLocal(feed, getJSON, getText);
+const LIVE_MAX = 12;
 const https = u => { const v = String(u || "").replace(/^http:\/\//i, "https://"); return /^https:\/\/[^\s"<>]+$/.test(v) ? v : null; };
 
 async function federalRules() {
@@ -77,7 +78,7 @@ module.exports = async (req, res) => {
   if (!/^[A-Z]{2}$/.test(st)) st = "";
   if (!STATE_NAMES[st]) st = "";
   if (canonical(req, res, "/api/open", { state: st })) return;
-  const out = { fetchedAt: new Date().toISOString(), items: [], sources: [], notConnected: [], unavailable: [], errors: [] };
+  const out = { fetchedAt: new Date().toISOString(), items: [], sources: [], notConnected: [], unavailable: [], local: [], errors: [] };
   let savedAt = null, maxAge = 21600;
   // Each source reports when its list was really fetched, and whether a refresh just failed (so an older list is shown).
   // meta lets a source report its own download time (saved copies of state lists carry theirs).
@@ -117,25 +118,32 @@ module.exports = async (req, res) => {
   // Show when the oldest list here was really fetched, in case a saved copy is being used while a source is down.
   // Local meetings come from the scheduled download (api/refresh.js) when a saved-copy store is connected, so adding
   // more governments never slows a visit. A feed not downloaded yet is fetched live, as before.
-  const localTimes = [];
-  for (const feed of LOCAL.filter(f => st && f.state === st && LOCAL_SYSTEMS.includes(f.system))) {
-    if (isPaused(feed)) { out.unavailable.push(pausedNotice(feed)); continue; }
+  // "local" names every connected government in this state, so a resident can find theirs, or see that it isn't there.
+  const localTimes = [], localHere = LOCAL.filter(f => st && f.state === st && LOCAL_SYSTEMS.includes(f.system));
+  out.local = localHere.map(f => ({ id: f.id, name: f.name, level: f.level, countyId: f.countyId || null, placeId: f.placeId || null, townId: f.townId || null }));
+  const savedLists = store.on() && localHere.some(f => !isPaused(f)) ? await memo("saved-local-" + st, 5 * 60e3, () => store.read(savedPath(st))).catch(() => null) : null;
+  const savedFeeds = (savedLists && savedLists.data && savedLists.data.feeds) || {};
+  // Without a saved copy, a visit asks the agenda systems itself, but only a few of them: the scheduled download fills
+  // in the rest within minutes.
+  let live = 0;
+  const readFeed = async feed => {
+    if (isPaused(feed)) { out.unavailable.push(pausedNotice(feed)); return; }
     const meta = {};
     await run(`${feed.name}: public meetings in the next 30 days`, "Local meetings", feed.calendar, async () => {
-      if (store.on()) {
-        const r = await memo("saved-lg-" + feed.id, 5 * 60e3, () => store.read(`local/${feed.id}.json`)).catch(() => null);
-        if (r && r.data && Array.isArray(r.data.items)) {
-          const age = Date.now() - Date.parse(r.data.at);
-          // A copy more than a day and a half old isn't shown: meetings on it may have passed or moved.
-          if (age <= 36 * 3600e3) { meta.at = r.data.at; meta.stale = age > 4 * LOCAL_EVERY; localTimes.push(Date.parse(r.data.at)); return r.data.items; }
-        }
+      const r = savedFeeds[feed.id];
+      if (r && Array.isArray(r.items)) {
+        const age = Date.now() - Date.parse(r.at);
+        // A copy more than a day and a half old isn't shown: meetings on it may have passed or moved.
+        if (age <= 36 * 3600e3) { meta.at = r.at; meta.stale = age > 4 * LOCAL_EVERY; localTimes.push(Date.parse(r.at)); return r.items; }
       }
+      if (++live > LIVE_MAX) throw new Error(`${feed.id} not downloaded yet`);
       return memo("lg-" + feed.id, 3 * 3600e3, () => localMeetings(feed));
     }, "lg-" + feed.id, meta,
       // Instead of an error: a plain notice with the government's official calendar. Kept only briefly, so the real
       // meetings replace it soon after the feed works again.
       () => { out.unavailable.push(unreachableNotice(feed)); out.shortLife = true; });
-  }
+  };
+  for (let i = 0; i < localHere.length; i += 6) await Promise.all(localHere.slice(i, i + 6).map(readFeed));
   const times = ["fr", "congress", st && !savedAt && "st-" + st, ...LOCAL.filter(f => st && f.state === st && !isPaused(f)).map(f => "lg-" + f.id)].filter(Boolean).map(asOf).concat(savedAt ? [savedAt] : [], localTimes).filter(Boolean);
   if (times.length) out.fetchedAt = new Date(Math.min(...times)).toISOString();
   // A list kept only because a refresh failed is cached briefly, so the next visit tries again soon.

@@ -15,11 +15,12 @@ const crypto = require("crypto");
 const { getJSON: get, getText, publicError, onlyRead, openStatesCaps } = require("./_shared");
 const { STATE_NAMES, stateBills } = require("./_states");
 const store = require("./_store");
-const { localMeetings, dueLocal } = require("./_local");
+const { localMeetings, dueLocal, downloadAll, savedPath, INDEX: LOCAL_INDEX } = require("./_local");
 const LOCAL = require("../registry/local-feeds.json").feeds;
 
 const H = 3600e3, BASE_EVERY = 3 * H, SOON_EVERY = 6 * H, QUIET_EVERY = 20 * H, RETRY_AFTER = 30 * 60e3;
 const LOCAL_BY = 60e3;    // local feeds first; start no new local download after 1 minute
+const LOCAL_WAIT = 20e3;  // some small governments' sites are slow at night; nobody is waiting, so give them 20 seconds
 const START_BY = 150e3;   // start no new state after 2.5 minutes
 const CALL_BY = 240e3;    // make no new call after 4 minutes; the function may run for 5
 const TARGET_PER_DAY = 8; // refreshes a day for each list in session, if the share allows
@@ -81,19 +82,27 @@ const handler = async (req, res) => {
   try {
     // Local meeting lists first: they need no key and count against no shared limit, so they're quick. Each feed is
     // refreshed about every 3 hours; a failed one is tried again after 30 minutes and its last good copy stays up.
-    const savedLocal = await store.read("local/index.json");
-    const localIndex = (savedLocal && savedLocal.data) || {};
-    for (const feed of dueLocal(localIndex, Date.now(), LOCAL)) {
-      if (Date.now() - start > LOCAL_BY) break;
+    const savedLocal = await store.read(LOCAL_INDEX);
+    const localIndex = (savedLocal && savedLocal.data) || {}, fresh = {};
+    const dueNow = dueLocal(localIndex, Date.now(), LOCAL);
+    await downloadAll(dueNow, async feed => {
       const e = localIndex[feed.id] = localIndex[feed.id] || {};
       try {
-        const items = await localMeetings(feed, (u, h) => get(u, h, null, "refresh-local"), getText);
-        const at = Date.now();
-        await store.write(`local/${feed.id}.json`, { at: new Date(at).toISOString(), items });
-        e.at = at; delete e.errAt; localDone.push(feed.id);
-      } catch (err) { e.errAt = Date.now(); localFailed.push(feed.id); publicError(`Scheduled download ${feed.id}`, err); }
-      await store.write("local/index.json", localIndex);
+        const items = await localMeetings(feed, (u, h) => get(u, h, null, "refresh-local", LOCAL_WAIT), u => getText(u, LOCAL_WAIT));
+        e.at = Date.now(); delete e.errAt; localDone.push(feed.id);
+        (fresh[feed.state] = fresh[feed.state] || {})[feed.id] = { at: new Date(e.at).toISOString(), items };
+      } catch (err) { e.errAt = Date.now(); localFailed.push(feed.id); publicError(`Scheduled download ${feed.id}`, err); return err; }
+    }, () => Date.now() - start < LOCAL_BY);
+    // One file per state, saved once per run: the new lists replace the old ones, a failed one keeps its last good copy,
+    // and a government that's no longer connected drops out. If a state can't be saved, its lists are due again.
+    for (const st of Object.keys(fresh)) {
+      try {
+        const old = await store.read(savedPath(st)), kept = (old && old.data && old.data.feeds) || {}, feeds = {};
+        for (const f of LOCAL) if (f.state === st) { const v = fresh[st][f.id] || kept[f.id]; if (v) feeds[f.id] = v; }
+        await store.write(savedPath(st), { feeds });
+      } catch (err) { for (const id of Object.keys(fresh[st])) delete localIndex[id].at; publicError(`Saving local lists ${st}`, err); }
     }
+    if (dueNow.length) await store.write(LOCAL_INDEX, localIndex);
     const codes = Object.keys(STATE_NAMES);
     const saved = await store.read("states/index.json");
     const index = (saved && saved.data) || {};

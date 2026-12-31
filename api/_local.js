@@ -10,9 +10,14 @@ const dayIn = (d, tz) => d.toLocaleDateString("en-CA", { timeZone: tz || "UTC" }
 const longDate = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 const decode = s => String(s || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 // Keep only meetings from today through 30 days out, in the government's own time zone.
-const inWindow = (iso, tz) => { const now = new Date(); return iso >= dayIn(now, tz) && iso <= dayIn(new Date(now.getTime() + 30 * 864e5), tz); };
-const meeting = (feed, id, body, iso, read, act) => ({
-  id, level: "local", kind: "Local meeting", title: `${body}, ${longDate(iso)}`, who: feed.name, summary: "",
+const DAYS = 30;
+const inWindow = (iso, tz) => { const now = new Date(); return iso >= dayIn(now, tz) && iso <= dayIn(new Date(now.getTime() + DAYS * 864e5), tz); };
+// A meeting the government itself marks as called off isn't listed: nobody should travel to it. This looks for the
+// government's own words in the meeting's name or notice ("CANCELLED - City Council", "Notice of Cancellation"), not for
+// a meeting that is about a cancellation ("Requests for cancellation of taxes").
+const calledOff = t => /\bcancell?ed\b|\bpostponed\b|^\W*(notice of )?((special|regular) )?(meeting )?cancell?ation\b(?! of (?!(the|this) meeting))|\bmeeting cancell?ation\b/i.test(String(t || ""));
+const meeting = (feed, id, body, iso, read, act, summary) => ({
+  id, level: "local", kind: "Local meeting", title: `${body}, ${longDate(iso)}`, who: feed.name, summary: summary || "",
   opened: null, closes: null, meets: iso, read: read || feed.calendar, act: act || read || feed.calendar, actLabel: "Meeting page and agenda",
   source: `${feed.name} agendas`, localId: feed.id, countyId: feed.countyId || null, placeId: feed.placeId || null, townId: feed.townId || null, state: feed.state
 });
@@ -29,7 +34,7 @@ function parseGranicusFeed(xml, feed) {
     if (!dm || !MONTHS[dm[2].toLowerCase().slice(0, 4)] && !MONTHS[dm[2].toLowerCase().slice(0, 3)]) continue;
     const mo = MONTHS[dm[2].toLowerCase().slice(0, 4)] || MONTHS[dm[2].toLowerCase().slice(0, 3)];
     const iso = `${dm[4]}-${pad(mo)}-${pad(dm[3])}`;
-    if (!inWindow(iso, feed.tz)) continue;
+    if (!inWindow(iso, feed.tz) || calledOff(title)) continue;
     const key = (link || title).replace(/[^a-z0-9]/gi, "").slice(-24);
     out.push(meeting(feed, `gr-${feed.id}-${iso}-${key}`, dm[1].trim(), iso, link, link));
   }
@@ -47,11 +52,51 @@ function parseCivicPlusPage(html, feed) {
       const d = r[1], id = r[2], iso = `${d.slice(4, 8)}-${d.slice(0, 2)}-${d.slice(2, 4)}`;
       if (!inWindow(iso, feed.tz)) continue;
       const title = decode(r[3]) || body;
+      if (calledOff(title)) continue;
       const read = `${host}/AgendaCenter/ViewFile/Agenda/_${d}-${id}`;
       out.push(meeting(feed, `cp-${feed.id}-${d}-${id}`, title.startsWith(body) ? title : `${body}: ${title}`, iso, read, `${host}/AgendaCenter`));
     }
   }
   return out.sort((a, b) => a.meets.localeCompare(b.meets)).slice(0, 50);
+}
+
+// CivicClerk: the public list behind each government's own portal page (<client>.portal.civicclerk.com), as JSON, with no
+// key and no sign-in. Its robots.txt lets programs read it. Two things about its times, checked against Maui County's
+// official notice for December 23, 2026, 9:00 a.m.: "startDateTime" is written with a "Z" but is the government's own
+// local time, so it is read as written and never shifted; and midnight means no time was entered, so none is shown.
+const clock = t => { const m = /T(\d{2}):(\d{2})/.exec(String(t || "")); if (!m || (m[1] === "00" && m[2] === "00")) return null; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
+const squash = t => decode(t).replace(/^[\s*]+/, "");
+function parseCivicClerkEvents(list, feed) {
+  const out = [];
+  for (const e of Array.isArray(list) ? list : []) {
+    if (!e || !Number.isInteger(e.id) || e.isDeleted || (e.isPublished && e.isPublished !== "Published")) continue;
+    const iso = String(e.startDateTime || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !inWindow(iso, feed.tz)) continue;
+    const name = squash(e.eventName), group = squash(e.categoryName || e.eventCategoryName);
+    if ([name, e.eventNotice, e.agendaName].some(calledOff)) continue;
+    // "Organizational Meeting" alone doesn't say whose; the portal's own category does ("County Council").
+    const body = !name ? group || "Meeting" : !group || name.toLowerCase().includes(group.toLowerCase()) ? name : `${group}: ${name}`;
+    const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
+    const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
+    out.push(meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at}` : "", posted ? "Agenda posted" : "Agenda not posted yet"].filter(Boolean).join(" · ")));
+  }
+  return out;
+}
+const CIVICCLERK_PAGES = 8;
+async function civicClerk(feed, getJSON) {
+  const base = `https://${feed.client}.api.civicclerk.com/`, now = new Date();
+  const from = dayIn(now, feed.tz), until = dayIn(new Date(now.getTime() + DAYS * 864e5), feed.tz);
+  let url = `${base}v1/Events?$filter=${encodeURIComponent(`startDateTime ge ${from}T00:00:00Z and startDateTime le ${until}T23:59:59Z`)}&$orderby=${encodeURIComponent("startDateTime asc, eventName asc")}`;
+  const seen = new Map();
+  // The list comes 15 meetings at a time, each page naming the next. Only this government's own address is followed.
+  for (let i = 0; url && i < CIVICCLERK_PAGES; i++) {
+    const page = await getJSON(url);
+    if (!page || !Array.isArray(page.value)) throw new Error(`unexpected answer from ${feed.client}.api.civicclerk.com`);
+    for (const m of parseCivicClerkEvents(page.value, feed)) seen.set(m.id, m);
+    const next = https(page["@odata.nextLink"]);
+    url = next && next.startsWith(base) && next !== url ? next : null;
+  }
+  return [...seen.values()].sort((a, b) => a.meets.localeCompare(b.meets));
 }
 
 // Upcoming public meetings from a local government's own agenda system, next 30 days. getJSON fetches JSON;
@@ -65,6 +110,7 @@ async function localMeetings(feed, getJSON, getText) {
     if (!getText) throw new Error("civicplus needs a text fetcher");
     return parseCivicPlusPage(await getText(`https://${feed.host}/AgendaCenter`), feed);
   }
+  if (feed.system === "civicclerk") return civicClerk(feed, getJSON);
   // Dates are counted in the government's own time zone, so tonight's meetings aren't dropped early.
   const day = d => d.toLocaleDateString("en-CA", { timeZone: feed.tz || "UTC" });
   const now = new Date(), until = new Date(now.getTime() + 30 * 864e5);
@@ -86,7 +132,7 @@ async function localMeetings(feed, getJSON, getText) {
 
 
 // Which local feeds are due for a download, most out of date first. index: { feedId: { at, errAt } }.
-const SYSTEMS = ["legistar", "granicus", "civicplus"];
+const SYSTEMS = ["legistar", "granicus", "civicplus", "civicclerk"];
 // A paused feed (its agenda system changed and the new one isn't readable yet) is never downloaded or fetched live.
 // Residents are pointed to the government's official agendas instead. Pausing says nothing about whether meetings
 // are happening; they are. It says only that Civic Accord can't list them automatically right now.
@@ -111,4 +157,28 @@ function dueLocal(index, now, feeds) {
     .sort((a, b) => (a.e.at || 0) - (b.e.at || 0))
     .map(x => x.f);
 }
-module.exports = { localMeetings, dueLocal, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
+
+// Download many feeds politely and quickly: a few at a time in all, and no more than two at a time from one agenda
+// system, since one company runs each system for all its governments. If a system says "too many requests", nothing more
+// is asked of it in this run. Nothing new is started once keepGoing() says stop; what's left goes first next time.
+// one(feed) does the work and must not throw; it returns the error, if any.
+const AT_ONCE = 6, PER_SYSTEM = 2;
+async function downloadAll(feeds, one, keepGoing = () => true) {
+  const waiting = [...feeds], running = {}, stopped = new Set();
+  const next = () => { const i = waiting.findIndex(f => !stopped.has(f.system) && (running[f.system] || 0) < PER_SYSTEM); return i < 0 ? null : waiting.splice(i, 1)[0]; };
+  await new Promise(resolve => {
+    let active = 0;
+    const fill = () => {
+      while (active < AT_ONCE && keepGoing()) {
+        const f = next(); if (!f) break;
+        active++; running[f.system] = (running[f.system] || 0) + 1;
+        Promise.resolve().then(() => one(f)).catch(e => e).then(e => { if (e && (e.status === 429 || e.busy)) stopped.add(f.system); active--; running[f.system]--; fill(); });
+      }
+      if (!active) resolve();
+    };
+    fill();
+  });
+}
+// Saved lists are kept in one file per state, so a visit reads one file however many governments are connected.
+const savedPath = st => `local/by-state/${st}.json`, INDEX = "local/index-2.json";
+module.exports = { localMeetings, dueLocal, downloadAll, savedPath, INDEX, calledOff, parseCivicClerkEvents, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };

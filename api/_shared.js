@@ -64,7 +64,7 @@ function onlyRead(req, res) {
 // Every call to a source gives up after a set time, so one slow source can't hold everyone else up.
 // Open States' bill searches can take well over 10 seconds, so it gets longer.
 const TIMEOUT_MS = 10000, SLOW_HOSTS = { "v3.openstates.org": 25000 };
-function fetchWithTimeout(url, opts) { const ms = SLOW_HOSTS[new URL(url).host] || TIMEOUT_MS; return fetch(url, { ...(opts || {}), signal: AbortSignal.timeout(ms) }); }
+function fetchWithTimeout(url, opts, waitMs) { const ms = waitMs || SLOW_HOSTS[new URL(url).host] || TIMEOUT_MS; return fetch(url, { ...(opts || {}), signal: AbortSignal.timeout(ms) }); }
 
 // 3. A spending limit per source in this server copy, kept under the source's own limit, with a pause after it says "busy".
 const BUDGET = new Map();
@@ -102,7 +102,7 @@ const SHARED = { "v3.openstates.org": { name: "openstates", caps: openStatesCaps
 // use: "refresh", "items", or "unlisted", for sources with a shared limit. Without a connected store, each copy keeps
 // its own limit. If the store itself fails, this copy falls back to its own limit rather than failing the visit
 // (scheduled downloads instead stop, since they never need to run right now).
-async function getJSON(url, headers, limits, use) {
+async function getJSON(url, headers, limits, use, waitMs) {
   const host = new URL(url).host, shared = SHARED[host];
   let counted = false;
   if (shared && use && store.on()) {
@@ -110,7 +110,7 @@ async function getJSON(url, headers, limits, use) {
     catch (e) { if (e.busy || use === "refresh") throw e; console.error("[shared limit]", e && e.message); }
   }
   if (!counted && limits && limits[host]) spend(host, limits[host]);
-  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", ...(headers || {}) } });
+  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", ...(headers || {}) } }, waitMs);
   if (!r.ok) {
     if (r.status === 429) { pause(host, 60e3); if (shared && store.on()) await store.pauseAll(shared.name, 60e3); }
     const e = new Error(`${r.status} from ${host}`); e.status = r.status; throw e;
@@ -119,8 +119,9 @@ async function getJSON(url, headers, limits, use) {
 }
 
 // A page or feed as text (agenda systems that publish HTML or RSS rather than JSON). Capped at 2 MB.
-async function getText(url) {
-  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", "Accept": "text/html, application/rss+xml, application/xml, text/xml" } });
+// waitMs: how long to wait, when nobody is waiting on the answer (scheduled downloads).
+async function getText(url, waitMs) {
+  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", "Accept": "text/html, application/rss+xml, application/xml, text/xml" } }, waitMs);
   if (!r.ok) { const e = new Error(`${r.status} from ${new URL(url).host}`); e.status = r.status; throw e; }
   const t = await r.text();
   return t.length > 2e6 ? t.slice(0, 2e6) : t;
