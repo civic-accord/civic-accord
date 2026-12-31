@@ -12,6 +12,8 @@ const CASES = [
   [{ title: "Program rule", who: "Agency", summary: "This rule changes how schools report. Schools must file each year." }, ["education"], []],
   [{ title: "Program rule", who: "Agency", summary: "This rule changes rules for landlords." }, ["housing"], []],
   [{ title: "Readiness rule", who: "Agency", summary: "The Secretary of Defense would set readiness standards." }, ["veterans"], []],
+  [{ level: "local", title: "City Council Meeting, January 4, 2027", who: "City of Oak Park", summary: "Meets at 7:00 PM local time" }, [], ["water"]],
+  [{ level: "local", title: "Parks and Recreation Commission, January 4, 2027", who: "City of Oak Park", summary: "" }, ["water"], []],
   [{ title: "Claims rule", who: "Agency", summary: "This is a defense against fraudulent claims." }, [], ["veterans"]],
 ];
 CASES.forEach(([it, yes, no], i) => test(`case ${i + 1}: ${it.title}`, () => {
