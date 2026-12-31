@@ -38,7 +38,8 @@ for (const f of data.feeds) {
   if (!/^https:\/\//.test(f.calendar || "")) bad(id, "calendar must be an https link to the government's own meeting calendar");
   if (!f.tz || !/^[A-Za-z_]+\/[A-Za-z_]+$/.test(f.tz)) bad(id, 'tz must be an IANA time zone, for example "America/Chicago"');
   else { try { new Date().toLocaleDateString("en-CA", { timeZone: f.tz }); } catch (e) { bad(id, `tz "${f.tz}" is not a known time zone`); } }
-  const allowed = ["id", "name", "state", "level", "countyId", "placeId", "townId", "system", "client", "host", "viewId", "calendar", "note", "tz", "source"];
+  const allowed = ["id", "name", "state", "level", "countyId", "placeId", "townId", "system", "client", "host", "viewId", "calendar", "note", "tz", "source", "paused", "pausedNote", "agendas"];
+  if (f.paused) { if (!/^https:\/\//.test(f.agendas || "")) bad(id, "a paused feed needs agendas: an https link to the government's official agendas, so residents can still find meetings"); if (!f.pausedNote) bad(id, "a paused feed needs pausedNote saying why"); }
   for (const k of Object.keys(f)) if (!allowed.includes(k)) bad(id, `unexpected field "${k}"`);
 }
 
@@ -47,6 +48,7 @@ async function checkLive() {
   const hit = async (url) => { const r = await fetch(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)" }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`); return r; };
   const getJSON = async url => (await hit(url)).json(), getText = async url => (await hit(url)).text();
   for (const f of data.feeds) {
+    if (f.paused) { console.log(`${f.id}: paused (${f.pausedNote}); not checked live`); continue; }
     try { const items = await localMeetings(f, getJSON, getText); console.log(`${f.id}: ${items.length} meeting${items.length === 1 ? "" : "s"} in the next 30 days${items[0] ? ` (first: ${items[0].title})` : ""}`); }
     catch (e) { bad(f.id, `live check failed: ${e.message}`); }
   }

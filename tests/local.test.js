@@ -55,3 +55,42 @@ test("CivicPlus Agenda Center: body from the section heading, date from the agen
   assert.strictEqual(out[0].read, `https://nevadamo.gov/AgendaCenter/ViewFile/Agenda/_${mmddyyyy(a)}-602`);
   assert.ok(out[1].title.startsWith("Planning Commission: Regular meeting"));
 });
+
+// A paused feed: the government changed agenda systems and the new one isn't readable yet. Maui County moved from
+// Legistar to a CivicClerk portal in late 2026. While paused, nothing is downloaded, nothing is fetched live, and the
+// page gets a plain notice with the official agendas link, never an error and never "no meetings".
+const { isPaused, pausedNotice } = require("../api/_local.js");
+const maui = require("../registry/local-feeds.json").feeds.find(f => f.id === "hi-maui-county");
+
+test("Maui County is paused in the registry, with the official agendas link and a reason", () => {
+  assert.strictEqual(isPaused(maui), true);
+  assert.strictEqual(maui.agendas, "https://mauicounty.portal.civicclerk.com/");
+  assert.ok(maui.pausedNote && maui.pausedNote.length > 20);
+});
+test("a paused feed is never due for download", () => {
+  assert.deepStrictEqual(dueLocal({}, Date.now(), [maui]).map(f => f.id), []);
+});
+test("the paused notice names the government, links the official agendas, and never implies there are no meetings", () => {
+  const n = pausedNotice(maui);
+  assert.strictEqual(n.id, "hi-maui-county");
+  assert.strictEqual(n.url, "https://mauicounty.portal.civicclerk.com/");
+  assert.ok(n.text.startsWith("Maui County Council: automatic meeting updates aren't available"));
+  assert.ok(/Meetings are still held/.test(n.text));
+  assert.ok(!/no meetings|nothing open|aren't any/i.test(n.text));
+});
+
+// Regression example, from the county's official notice (https://www.mauicounty.gov/ArchiveCenter/ViewFile/Item/34139):
+// the Council holds a public hearing on Bill 183, FD1 (2026), outdoor lighting, on Wednesday, December 23, 2026 at
+// 9:00 a.m. Hawaiʻi time, Council Chamber, Kalana O Maui Building. This meeting exists while the feed is paused, so
+// the paused state must not say there are no meetings (checked above). The automatic CivicClerk integration counts as
+// restored only once it produces this item end to end with the right date, time, and official source link.
+const MAUI_DEC_23 = { meets: "2026-12-23", time: "9:00 a.m. HST", body: "Council of the County of Maui", bill: "Bill 183, FD1 (2026), outdoor lighting",
+  source: "https://www.mauicounty.gov/ArchiveCenter/ViewFile/Item/34139", portal: "https://mauicounty.portal.civicclerk.com/" };
+test("CivicClerk integration (not built): Maui's Dec 23, 2026 hearing appears with the right date, time, and source link", { todo: "no CivicClerk reader yet; the portal is a JavaScript app with no public feed found" }, async () => {
+  const { localMeetings } = require("../api/_local.js");
+  const items = await localMeetings({ ...maui, paused: false, system: "civicclerk" }, async () => { throw new Error("no fetcher"); }, async () => { throw new Error("no fetcher"); });
+  const hit = items.find(i => i.meets === MAUI_DEC_23.meets && /council/i.test(i.title));
+  assert.ok(hit, "the Dec 23 Council hearing is listed");
+  assert.ok(/9:00/.test(hit.summary || hit.title), "the 9:00 a.m. time is shown");
+  assert.ok(/mauicounty\.(gov|portal\.civicclerk\.com)/.test(hit.read || ""), "the link is to the county's official page");
+});

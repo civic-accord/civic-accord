@@ -87,12 +87,20 @@ async function localMeetings(feed, getJSON, getText) {
 
 // Which local feeds are due for a download, most out of date first. index: { feedId: { at, errAt } }.
 const SYSTEMS = ["legistar", "granicus", "civicplus"];
+// A paused feed (its agenda system changed and the new one isn't readable yet) is never downloaded or fetched live.
+// Residents are pointed to the government's official agendas instead. Pausing says nothing about whether meetings
+// are happening; they are. It says only that Civic Accord can't list them automatically right now.
+const isPaused = f => !!f.paused;
+function pausedNotice(feed) {
+  return { id: feed.id, name: feed.name, state: feed.state, url: https(feed.agendas) || https(feed.calendar) || null,
+    text: `${feed.name}: automatic meeting updates aren't available right now. Meetings are still held; the county posts agendas on its official site.` };
+}
 function dueLocal(index, now, feeds) {
-  return feeds.filter(f => SYSTEMS.includes(f.system))
+  return feeds.filter(f => SYSTEMS.includes(f.system) && !isPaused(f))
     .map(f => ({ f, e: index[f.id] || {} }))
     .filter(({ e }) => !(e.errAt && now - e.errAt < LOCAL_RETRY))
     .filter(({ e }) => !e.at || now - e.at >= LOCAL_EVERY)
     .sort((a, b) => (a.e.at || 0) - (b.e.at || 0))
     .map(x => x.f);
 }
-module.exports = { localMeetings, dueLocal, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
+module.exports = { localMeetings, dueLocal, isPaused, pausedNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };

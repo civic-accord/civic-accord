@@ -9,9 +9,13 @@
    "countyId": "15009",
    "system": "legistar",
    "client": "mauicounty",
-   "calendar": "https://mauicounty.legistar.com/Calendar.aspx",
+   "calendar": "https://mauicounty.portal.civicclerk.com/",
    "note": "Council, committee, and other public meetings. Each meeting page and agenda says how to comment.",
-   "tz": "Pacific/Honolulu"
+   "tz": "Pacific/Honolulu",
+   "paused": true,
+   "agendas": "https://mauicounty.portal.civicclerk.com/",
+   "pausedNote": "The county moved its agendas from Legistar to a CivicClerk portal in late 2026. Automatic reading of the new portal is not built yet, so this feed is paused; residents are pointed to the official agendas instead.",
+   "source": "https://www.mauicounty.gov/ArchiveCenter/ViewFile/Item/34139"
   },
   {
    "id": "ca-oakland",

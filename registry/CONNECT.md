@@ -55,6 +55,10 @@ The first check runs automatically on every change. The live check needs a netwo
 
 Open a pull request on [github.com/civic-accord/civic-accord](https://github.com/civic-accord/civic-accord) with the one entry and a line saying who you are (a resident, a clerk, a group). A reviewer confirms the client against the `source` page and merges. Within a few hours the government's meetings appear on Issues for residents of that state, and residents inside its boundary can respond.
 
+## If a government changes its agenda system
+
+Set `"paused": true` on its entry, add `"agendas"` (an https link to its official agendas page) and `"pausedNote"` (why). Civic Accord stops reading the old system and, on Issues, shows a plain line saying automatic updates aren't available with a link to the official agendas. It never says there are no meetings. Un-pause when a reader for the new system exists and shows a real meeting end to end with the right date, time, and official link.
+
 ## What residents see
 
 Each meeting is listed by body and date, with a link to the official agenda and meeting page. Civic Accord adds nothing: no summaries, no rewording. The meeting page and agenda say how to comment. Only residents of that county, city, or town can react or keep a record; everyone can read.
