@@ -14,36 +14,46 @@ async function portal(c) {
   const up = parseCivicClerkEvents(all, { ...c, name: c.cn }).sort((a, b) => a.meets.localeCompare(b.meets));
   const today = day(0, c.tz), withAg = all.filter(e => (e.publishedFiles || []).some(f => /^agenda$/i.test(f.type || "")));
   const main = e => /council|commission|supervis|board of|court|select|trustee|alder/i.test(e.eventName + " " + e.categoryName) ? 0 : 1;
-  const pick = [...withAg.filter(e => e.startDateTime.slice(0, 10) >= today).sort((a, b) => main(a) - main(b)).slice(0, 2), ...withAg.filter(e => e.startDateTime.slice(0, 10) < today).sort((a, b) => main(a) - main(b) || b.startDateTime.localeCompare(a.startDateTime)).slice(0, 2)].slice(0, 3);
+  const pick = [...withAg.filter(e => e.startDateTime.slice(0, 10) >= today).sort((a, b) => main(a) - main(b)).slice(0, 1), ...withAg.filter(e => e.startDateTime.slice(0, 10) < today).sort((a, b) => main(a) - main(b) || b.startDateTime.localeCompare(a.startDateTime)).slice(0, 3)];
   const docs = [];
   for (const e of pick) {
     const f = e.publishedFiles.find(f => /^agenda$/i.test(f.type || "")), iso = e.startDateTime.slice(0, 10), [y, m, d] = iso.split("-").map(Number), hh = Number(e.startDateTime.slice(11, 13)), mm = e.startDateTime.slice(14, 16);
     try {
       let { t } = await text(`${base}Meetings/GetMeetingFileStream(fileId=${f.fileId},plainText=true)`, 12000);
       t = t.slice(0, 2e5).replace(/\\[rn]/g, " ").replace(/\s+/g, " ");
-      const head = t.slice(0, 6000);
+      const head = t.slice(0, 6000), who = head.toLowerCase().includes(c.cn.toLowerCase().replace(/ county$/, ""));
       const dateOk = new RegExp(`${M[m - 1].slice(0, 3)}[a-z]*\\.?\\s+0?${d}(st|nd|rd|th)?,?\\s+${y}|\\b0?${m}[/.-]0?${d}[/.-](${y}|${y % 100})\\b`, "i").test(head);
       const h12 = hh % 12 || 12, ap = hh < 12 ? "a" : "p";
       const timeOk = new RegExp(`\\b0?${h12}(:${mm}${mm === "00" ? "|" : ""})(:00)?\\s*${ap}\\.?\\s*m|\\b${String(hh).padStart(2, "0")}:${mm}\\b${hh === 12 && mm === "00" ? "|\\bnoon\\b" : ""}`, "i").test(head);
       const times = [...new Set((head.match(/\b\d{1,2}(:\d{2})?\s*[ap]\.?\s?m\b/gi) || []))].slice(0, 5);
-      docs.push({ iso, at: e.startDateTime.slice(11, 16), name: String(e.eventName).slice(0, 50), id: e.id, dateOk, timeOk, times: timeOk ? undefined : times, len: t.length });
+      docs.push({ iso, at: e.startDateTime.slice(11, 16), name: String(e.eventName).slice(0, 50), id: e.id, dateOk, timeOk, who, times: timeOk ? undefined : times, len: t.length });
     } catch (x) { docs.push({ iso, name: String(e.eventName).slice(0, 50), err: x.message }); }
   }
-  return { n: all.length, up: up.length, first: up.slice(0, 4).map(i => i.title + " | " + i.summary), docs };
+  const best = docs.find(d => d.dateOk && d.timeOk && d.who) || null;
+  return { n: all.length, up: up.length, first: up.slice(0, 3).map(i => i.title.replace(/, (\w{3})\w* (\d+), 20\d\d$/, " $1 $2") + " " + i.summary.replace(/^Meets at | local time/g, "")), best: best && `${best.name} ${best.iso} ${best.at} #${best.id}`, docs: best ? undefined : docs.map(d => d.err ? `${d.iso} ${d.err}` : `${d.name} ${d.iso} ${d.at} d${+d.dateOk}t${+d.timeOk}w${+d.who} len${d.len} ${(d.times || []).join("/")}`) };
 }
+const score = x => (/agenda/i.test(x) ? 4 : 0) + (/minutes/i.test(x) ? 2 : 0) + (/meeting/i.test(x) ? 2 : 0) + (/council|commissioners|board.of|supervisors|trustees|select.?board|clerk/i.test(x) ? 1 : 0);
 async function site(c, start) {
-  const seen = [], want = c.client.toLowerCase() + ".portal.civicclerk.com", has = t => t.toLowerCase().includes(want) || t.toLowerCase().includes(c.client.toLowerCase() + ".civicclerk.com");
-  const home = await text(start); seen.push(home.url); if (has(home.t)) return { ok: home.url };
-  const host = new URL(home.url).hostname.replace(/^www\./, ""), links = [];
-  for (const m of home.t.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
-    let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), home.url); } catch (e) { continue; }
-    if (!/^https?:$/.test(u.protocol) || !u.hostname.endsWith(host)) continue;
-    const label = m[2].replace(/<[^>]+>/g, " "), s = (/agenda/i.test(label + u.pathname) ? 3 : 0) + (/minutes/i.test(label + u.pathname) ? 2 : 0) + (/meeting/i.test(label + u.pathname) ? 2 : 0) + (/council|commissioners|board-of|supervisors|clerk/i.test(label + u.pathname) ? 1 : 0);
-    if (s && !/\.(pdf|docx?)$/i.test(u.pathname)) links.push({ u: u.href, s });
+  const seen = new Map(), want = new RegExp("\\b" + c.client + "\\.(portal\\.)?civicclerk\\.com", "i"), queue = [{ u: start, s: 9, d: 0 }];
+  let host = null;
+  while (queue.length && seen.size < 12) {
+    queue.sort((a, b) => b.s - a.s || a.d - b.d);
+    const batch = queue.splice(0, host ? 3 : 1);
+    const got = await Promise.all(batch.map(async l => { seen.set(l.u, 1); try { return { l, p: await text(l.u) }; } catch (e) { seen.set(l.u, String(e.message).slice(0, 30)); if (!host) throw e; return null; } }));
+    for (const g of got) {
+      if (!g) continue;
+      const { l, p } = g; host = host || new URL(p.url).hostname.replace(/^www\./, "");
+      if (want.test(p.t)) return { ok: p.url.split("#")[0] };
+      if (l.d >= 2) continue;
+      for (const m of p.t.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
+        let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), p.url); } catch (e) { continue; }
+        u.hash = ""; const k = score(m[2].replace(/<[^>]+>/g, " ") + " " + u.pathname);
+        if (!k || !/^https?:$/.test(u.protocol) || !u.hostname.endsWith(host) || /\.(pdf|docx?|jpg|png)$|calendar|news|DocumentCenter|ViewFile/i.test(u.pathname) || seen.has(u.href) || queue.some(q => q.u === u.href)) continue;
+        queue.push({ u: u.href, s: k, d: l.d + 1 });
+      }
+    }
   }
-  const uniq = [...new Map(links.sort((a, b) => b.s - a.s).map(l => [l.u, l])).values()].slice(0, 5);
-  for (const l of uniq) { try { const p = await text(l.u); seen.push(p.url); if (has(p.t)) return { ok: p.url }; } catch (e) { seen.push(l.u + " " + e.message); } }
-  return { tried: seen };
+  return { tried: [...seen.keys()].slice(0, 3) };
 }
 // The domains come from the federal registry of .gov names, or were found by search; www and bare forms are both tried.
 async function sites(c) {
