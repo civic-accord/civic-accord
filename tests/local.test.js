@@ -59,7 +59,7 @@ test("CivicPlus Agenda Center: body from the section heading, date from the agen
 // A paused feed: the government changed agenda systems and the new one isn't readable yet. While paused, nothing is
 // downloaded, nothing is fetched live, and the page gets a plain notice with the official agendas link, never an error
 // and never "no meetings". Maui County was paused this way in December 2026, until the CivicClerk reader was built.
-const { isPaused, pausedNotice, localMeetings, parseCivicClerkEvents, downloadAll, calledOff, savedPath } = require("../api/_local.js");
+const { onHoliday, isPaused, pausedNotice, localMeetings, parseCivicClerkEvents, downloadAll, calledOff, savedPath } = require("../api/_local.js");
 const FEEDS = require("../registry/local-feeds.json").feeds, maui = FEEDS.find(f => f.id === "hi-maui-county");
 const paused = { ...maui, paused: true, agendas: "https://mauicounty.portal.civicclerk.com/", pausedNote: "Moved to a system with no reader yet." };
 
@@ -118,6 +118,23 @@ test("CivicClerk: called-off, closed, deleted and unpublished meetings are left 
     ev(9, d, "Hearing on cancellation of taxes"), null, { id: "x" }], city);
   assert.deepStrictEqual(out.map(i => i.id), ["cc-testks-9"]);
   assert.ok(calledOff("Notice of Cancellation") && !calledOff("Requests for cancellation of taxes"));
+});
+test("CivicClerk: calendar entries that aren't meetings are left out, and real meetings with similar words stay", t => {
+  at(t, "2026-12-31T18:00:00Z");
+  const seen = (name, h = "18:00") => parseCivicClerkEvents([ev(1, `2027-01-05T${h}:00Z`, name)], city).length;
+  for (const name of ["City Commission Meeting TEST", "NO WORK SESSION", "No City Council Meeting", "FY2026", "Audit FY2025", "Martin Luther King Jr. Day Holiday", "City Hall Closed", "Airport Commission *RESCHEDULED TO LATER DATE*", "Department Head (not public)", "Wetlands Commission: Executive Session"]) assert.strictEqual(seen(name), 0, name);
+  assert.strictEqual(seen("2026 - Planning Board Projects", "23:59"), 0);
+  assert.match(parseCivicClerkEvents([ev(1, "2027-01-05T18:00:00Z", "One Time Event", { categoryName: "General" })], city)[0].title, /^Meeting, January 5/);
+  for (const name of ["Holiday Parade Committee", "Work Session and Executive Session", "FY2027 Budget Hearing", "Water Test Results Hearing", "Northside Council", "Rescheduled Regular Meeting"]) assert.strictEqual(seen(name), 1, name);
+});
+test("CivicClerk: a meeting on a federal holiday with no agenda says to check; one with an agenda doesn't", t => {
+  at(t, "2026-12-31T18:00:00Z");
+  const s = (iso, more) => parseCivicClerkEvents([ev(1, `${iso}T18:00:00Z`, "Library Board", more)], city)[0].summary;
+  assert.match(s("2027-01-18"), /federal holiday, so check the meeting page/);
+  assert.doesNotMatch(s("2027-01-18", { publishedFiles: [{ type: "Agenda" }] }), /holiday/);
+  assert.doesNotMatch(s("2027-01-11"), /holiday/);
+  for (const d of ["2027-01-01", "2027-02-15", "2027-05-31", "2027-06-19", "2027-07-04", "2027-09-06", "2027-11-11", "2027-11-25", "2027-12-25"]) assert.ok(onHoliday(d), d);
+  for (const d of ["2027-01-25", "2027-02-08", "2027-05-24", "2027-09-13", "2027-11-18"]) assert.ok(!onHoliday(d), d);
 });
 test("CivicClerk names: a plain name gets its group, a repeated date is dropped, and a different date is flagged, not hidden", t => {
   at(t, "2027-01-02T18:00:00Z");

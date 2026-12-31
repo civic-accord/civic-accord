@@ -82,6 +82,8 @@ Civic Accord reads a system only if it's public without a key or sign-in and its
 - Meetings marked cancelled or postponed, closed sessions, and quorum notices are left out.
 - If the meeting's name gives a different date from its calendar entry, the meeting is listed with a note to check its page.
 - A portal shows only what the government has put on it. Some list a few boards and not others.
+- Calendar entries that aren't meetings are left out: tests, "no meeting" notes, holiday closures, year folders such as "FY2026", and anything set to 11:59 PM.
+- A meeting that falls on a federal holiday and has no agenda yet stays on the list with a note to check the meeting page, because portals repeat regular meetings through the year.
 
 ## If a government changes its agenda system
 
