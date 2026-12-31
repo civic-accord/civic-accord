@@ -56,8 +56,8 @@ async function site(c, start) {
   return { tried: [...seen.keys()].slice(0, 3) };
 }
 // The domains come from the federal registry of .gov names, or were found by search; www and bare forms are both tried.
-async function sites(c) {
-  const tried = [];
+let WD; async function sites(c) {
+  const tried = []; WD = WD || wikidata(LIST).catch(() => ({})); c = { ...c, sites: [...new Set([...(c.sites || []), ...((await WD)[c.client] || [])])] };
   for (const s of c.sites || []) for (const u of s.includes("://www.") ? [s, s.replace("://www.", "://")] : [s]) {
     try { const r = await site(c, u); if (r.ok) return r; tried.push(...r.tried); break; } catch (e) { tried.push(u + " " + String(e.message).slice(0, 60)); }
   }
@@ -115,12 +115,12 @@ async function wikidata(list) {
 // CivicPlus: opens each survey address, follows it to the government's own site, and keeps only sites on a .gov name the
 // federal registry lists for a city or county.
 const GOVS = () => require("../registry/gov.json");
-async function agendaCenter(name) {
-  const { url, t } = await text(`https://${name}.civicplus.com/AgendaCenter`, 12000), host = new URL(url).hostname.toLowerCase(), g = GOVS()[host.replace(/^www\./, "")];
-  if (!/\/AgendaCenter/i.test(url)) return { why: "moved" };
-  if (!g) return { why: /\.gov$/.test(host) ? "govother" : "notgov", host };
-  const st = name.slice(0, 2).toUpperCase(); if (g[3] !== st) return { why: "state", host };
-  return { host, g, ...readCenter(t) };
+async function agendaCenter([slug, dom]) {
+  let r, err; for (const h of dom.split(".").length === 2 ? ["www." + dom, dom] : [dom]) { try { r = await text(`https://${h}/AgendaCenter`, 12000); break; } catch (e) { err = e; if (/^\d{3}$/.test(e.message)) break; } }
+  if (!r) throw err;
+  const host = new URL(r.url).hostname.toLowerCase();
+  if (!/\/AgendaCenter/i.test(r.url) || !/civicplus|civicengage/i.test(r.t)) return { why: "not CivicPlus" };
+  return { host, g: GOVS()[dom], ...readCenter(r.t) };
 }
 function readCenter(t) {
   const now = new Date().toISOString().slice(0, 10), lo = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10), hi = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), up = [], past = []; let bad = 0, same = 0;
@@ -163,13 +163,13 @@ module.exports = async (req, res) => {
   }
   if (req.query.wd) { res.setHeader("Cache-Control", "no-store"); try { return res.status(200).json(await wikidata(LIST)); } catch (e) { return res.status(200).json({ err: e.message }); } }
   if (req.query.cp) {
-    const N = require("../registry/cp.json"), a = Number(req.query.cp) - 1, part = N.slice(a, a + 100), why = {}, rows = [], notgov = []; let i = 0;
+    const N = require("../registry/cp.json"), a = Number(req.query.cp) - 1, part = N.slice(a, a + 100), why = {}, rows = []; let i = 0;
     await Promise.all(Array.from({ length: 14 }, async () => { while (i < part.length) { const n = part[i++]; let r; try { r = await agendaCenter(n); } catch (e) { r = { why: String(e.message).slice(0, 24) }; }
-      if (r.why) { why[r.why] = (why[r.why] || 0) + 1; if (r.why === "notgov") notgov.push(r.host.replace(/^www\./, "")); continue; }
+      if (r.why) { why[r.why] = (why[r.why] || 0) + 1; continue; }
       const main = x => /council|commissioners|board of|supervisors|trustees|select|alder|city commission|county commission|court/i.test(x.body) && !/zoning|adjust|appeal|review|planning/i.test(x.body), mu = r.up.filter(main);
       if (!r.up.length) { why["none upcoming"] = (why["none upcoming"] || 0) + 1; continue; }
-      rows.push([n, r.host, r.g[0], r.g[1], r.up.length, mu.length, r.past.length, `${r.same}/${r.bad}`, (mu[0] || r.up[0]).iso.slice(5) + " " + (mu[0] || r.up[0]).ti.slice(0, 50)].join("|")); } }));
-    res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ why, notgov: notgov.length, rows });
+      rows.push([n[0], r.host, r.g[0], r.g[1], r.up.length, mu.length, r.past.length, `${r.same}/${r.bad}`, (mu[0] || r.up[0]).iso.slice(5) + " " + (mu[0] || r.up[0]).ti.slice(0, 50)].join("|")); } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ why, rows });
   }
   if (req.query.titles) { const F = require("../registry/local-feeds.json").feeds.slice(38), a = Number(req.query.titles) - 1, part = F.slice(a, a + 25), r = {}; let i = 0; await Promise.all([0, 1, 2].map(async () => { while (i < part.length) { const c = part[i++]; try { r[c.client] = await titles(c); } catch (e) { r[c.client] = e.message; } } })); return res.status(200).json(r); }
   const q = req.query, from = Number(q.from) || 0, n = Math.min(Number(q.n) || 12, 30), part = q.only ? LIST.filter(c => String(q.only).split(",").includes(c.client)) : LIST.slice(from, from + n), out = {};
