@@ -64,7 +64,7 @@
    "calendar": "https://cobbcoga.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.cobbcounty.gov/board/county-clerk/agenda-minutes"
   },
   {
    "id": "mi-macomb-county",
@@ -77,7 +77,7 @@
    "calendar": "https://macombcomi.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Detroit",
-   "source": "https://unconfirmed.example/"
+   "source": "https://bocmacomb.org/meetings/"
   },
   {
    "id": "fl-pasco-county",
@@ -90,46 +90,7 @@
    "calendar": "https://pascocofl.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "pa-delaware-county",
-   "name": "Delaware County",
-   "state": "PA",
-   "level": "county",
-   "countyId": "42045",
-   "system": "civicclerk",
-   "client": "delawarecopa",
-   "calendar": "https://delawarecopa.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "fl-st-lucie-county",
-   "name": "St. Lucie County",
-   "state": "FL",
-   "level": "county",
-   "countyId": "12111",
-   "system": "civicclerk",
-   "client": "stluciecofl",
-   "calendar": "https://stluciecofl.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "nc-cumberland-county",
-   "name": "Cumberland County",
-   "state": "NC",
-   "level": "county",
-   "countyId": "37051",
-   "system": "civicclerk",
-   "client": "cumberlandconc",
-   "calendar": "https://cumberlandconc.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.pascocountyfl.gov/government/agendas_minutes.php"
   },
   {
    "id": "mn-washington-county",
@@ -142,33 +103,7 @@
    "calendar": "https://washingtoncomn.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "ca-butte-county",
-   "name": "Butte County",
-   "state": "CA",
-   "level": "county",
-   "countyId": "06007",
-   "system": "civicclerk",
-   "client": "buttecoca",
-   "calendar": "https://buttecoca.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Los_Angeles",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "la-ascension-parish",
-   "name": "Ascension Parish",
-   "state": "LA",
-   "level": "county",
-   "countyId": "22005",
-   "system": "civicclerk",
-   "client": "ascensionparishla",
-   "calendar": "https://ascensionparishla.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.washingtoncountymn.gov/Calendar.aspx?EID=7537"
   },
   {
    "id": "ga-columbia-county",
@@ -181,7 +116,7 @@
    "calendar": "https://columbiacoga.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://columbiacountyga.gov/129/Agendas-Minutes"
   },
   {
    "id": "ak-fairbanks-north-star-borough",
@@ -194,7 +129,7 @@
    "calendar": "https://fnsb.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Anchorage",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.fnsb.gov/assembly"
   },
   {
    "id": "md-kent-county",
@@ -207,7 +142,7 @@
    "calendar": "https://kentcountymd.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://kentcounty.com/government"
   },
   {
    "id": "nv-churchill-county",
@@ -220,20 +155,7 @@
    "calendar": "https://churchillconv.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Los_Angeles",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "ms-hancock-county",
-   "name": "Hancock County",
-   "state": "MS",
-   "level": "county",
-   "countyId": "28045",
-   "system": "civicclerk",
-   "client": "hancockcoms",
-   "calendar": "https://hancockcoms.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.churchillcountynv.gov/m/newsflash/Home/Detail/781"
   },
   {
    "id": "ks-riley-county",
@@ -246,7 +168,7 @@
    "calendar": "https://rileycoks.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.rileycountyks.gov/1126/Agendas-Packets-and-Minutes"
   },
   {
    "id": "tn-fayette-county",
@@ -259,7 +181,7 @@
    "calendar": "https://fayettecotn.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://fayettetn.us/county-commission"
   },
   {
    "id": "al-mobile",
@@ -272,7 +194,7 @@
    "calendar": "https://mobileal.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.cityofmobile.gov/government/city-council-meetings/"
   },
   {
    "id": "co-fort-collins",
@@ -285,7 +207,7 @@
    "calendar": "https://fortcollinsco.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
+   "source": "https://fortcollins.gov/Government/City-Council/Council-Meetings"
   },
   {
    "id": "mo-springfield",
@@ -298,7 +220,7 @@
    "calendar": "https://springfieldmo.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.springfieldmo.gov/145/City-Council"
   },
   {
    "id": "mo-independence",
@@ -311,33 +233,7 @@
    "calendar": "https://independencemo.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "co-arvada",
-   "name": "City of Arvada",
-   "state": "CO",
-   "level": "city",
-   "placeId": "0803455",
-   "system": "civicclerk",
-   "client": "arvadaco",
-   "calendar": "https://arvadaco.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "co-pueblo",
-   "name": "City of Pueblo",
-   "state": "CO",
-   "level": "city",
-   "placeId": "0862000",
-   "system": "civicclerk",
-   "client": "puebloco",
-   "calendar": "https://puebloco.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.independencemo.gov/public-meetings"
   },
   {
    "id": "ca-clovis",
@@ -350,7 +246,7 @@
    "calendar": "https://clovisca.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Los_Angeles",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.clovisca.gov/government/city_council/agendas_meetings_minutes.php"
   },
   {
    "id": "tx-midland",
@@ -363,20 +259,7 @@
    "calendar": "https://midlandtx.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "tx-mansfield",
-   "name": "City of Mansfield",
-   "state": "TX",
-   "level": "city",
-   "placeId": "4846452",
-   "system": "civicclerk",
-   "client": "mansfieldtx",
-   "calendar": "https://mansfieldtx.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.midlandtexas.gov/1231/Meetings-Agendas-and-Minutes"
   },
   {
    "id": "al-tuscaloosa",
@@ -389,7 +272,7 @@
    "calendar": "https://tuscaloosaal.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.tuscaloosa.com/meetings"
   },
   {
    "id": "in-carmel",
@@ -402,7 +285,7 @@
    "calendar": "https://carmelin.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Indiana/Indianapolis",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.carmel.in.gov/Calendar.aspx?EID=1523"
   },
   {
    "id": "nh-nashua",
@@ -415,7 +298,7 @@
    "calendar": "https://nashuanh.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.nashuanh.gov/AgendaCenter"
   },
   {
    "id": "ct-norwalk",
@@ -428,33 +311,7 @@
    "calendar": "https://norwalkct.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "ok-lawton",
-   "name": "City of Lawton",
-   "state": "OK",
-   "level": "city",
-   "placeId": "4041850",
-   "system": "civicclerk",
-   "client": "lawtonok",
-   "calendar": "https://lawtonok.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "nm-santa-fe",
-   "name": "City of Santa Fe",
-   "state": "NM",
-   "level": "city",
-   "placeId": "3570500",
-   "system": "civicclerk",
-   "client": "santafenm",
-   "calendar": "https://santafenm.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
+   "source": "https://hub.norwalkct.gov/meetingboard/commoncouncil"
   },
   {
    "id": "fl-kissimmee",
@@ -467,7 +324,7 @@
    "calendar": "https://kissimmeefl.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.kissimmee.gov/My-Government/Public-Meetings"
   },
   {
    "id": "nd-bismarck",
@@ -480,7 +337,7 @@
    "calendar": "https://bismarcknd.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.bismarcknd.gov/Directory.aspx?did=21"
   },
   {
    "id": "me-portland",
@@ -493,20 +350,7 @@
    "calendar": "https://portlandme.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "ar-bentonville",
-   "name": "City of Bentonville",
-   "state": "AR",
-   "level": "city",
-   "placeId": "0505320",
-   "system": "civicclerk",
-   "client": "bentonvillear",
-   "calendar": "https://bentonvillear.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://police.portlandmaine.gov/27/Your-Government"
   },
   {
    "id": "mn-edina",
@@ -519,20 +363,7 @@
    "calendar": "https://edinamn.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "wv-charleston",
-   "name": "City of Charleston",
-   "state": "WV",
-   "level": "city",
-   "placeId": "5414600",
-   "system": "civicclerk",
-   "client": "charlestonwv",
-   "calendar": "https://charlestonwv.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.edinamn.gov/Calendar.aspx?EID=18464"
   },
   {
    "id": "va-charlottesville",
@@ -546,7 +377,7 @@
    "calendar": "https://charlottesvilleva.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.charlottesville.gov/Calendar.aspx?EID=3603"
   },
   {
    "id": "or-oregon-city",
@@ -559,7 +390,7 @@
    "calendar": "https://oregoncityor.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Los_Angeles",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.orcity.org/1709/Agendas-and-Minutes-from-July-2020-to-Cu"
   },
   {
    "id": "wa-des-moines",
@@ -572,7 +403,7 @@
    "calendar": "https://desmoineswa.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Los_Angeles",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.desmoineswa.gov/Agenda"
   },
   {
    "id": "ak-juneau",
@@ -586,7 +417,7 @@
    "calendar": "https://juneauak.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Juneau",
-   "source": "https://unconfirmed.example/"
+   "source": "https://juneau.org/"
   },
   {
    "id": "wi-de-pere",
@@ -599,7 +430,7 @@
    "calendar": "https://deperewi.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.deperewi.gov/"
   },
   {
    "id": "ny-geneva",
@@ -612,7 +443,7 @@
    "calendar": "https://genevany.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://cityofgenevany.gov/272/City-Council"
   },
   {
    "id": "oh-kent",
@@ -625,7 +456,7 @@
    "calendar": "https://kentoh.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.kentohio.gov/"
   },
   {
    "id": "sd-spearfish",
@@ -638,7 +469,7 @@
    "calendar": "https://spearfishsd.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.spearfish.gov/"
   },
   {
    "id": "ia-grinnell",
@@ -651,7 +482,7 @@
    "calendar": "https://grinnellia.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.grinnelliowa.gov/127/Mayor-City-Council"
   },
   {
    "id": "ne-scottsbluff",
@@ -664,33 +495,7 @@
    "calendar": "https://scottsbluffne.portal.civicclerk.com/",
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/Denver",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "az-show-low",
-   "name": "City of Show Low",
-   "state": "AZ",
-   "level": "city",
-   "placeId": "0466470",
-   "system": "civicclerk",
-   "client": "showlowaz",
-   "calendar": "https://showlowaz.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Phoenix",
-   "source": "https://unconfirmed.example/"
-  },
-  {
-   "id": "fl-pensacola",
-   "name": "City of Pensacola",
-   "state": "FL",
-   "level": "city",
-   "placeId": "1255925",
-   "system": "civicclerk",
-   "client": "pensacolafl",
-   "calendar": "https://pensacolafl.portal.civicclerk.com/",
-   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
-   "tz": "America/Chicago",
-   "source": "https://unconfirmed.example/"
+   "source": "https://www.scottsbluff.org/"
   }
  ]
 }

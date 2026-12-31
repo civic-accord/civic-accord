@@ -95,3 +95,51 @@ test("only one scheduled run works at a time", () => withStore(async () => {
   await store.unlock("refresh", a);
   assert.ok(await store.lock("refresh", 60e3));
 }));
+
+// A whole scheduled run for local meetings, with every agenda system answered by a stand-in.
+async function run(fake, answer) {
+  const before = { ...process.env }, realFetch = global.fetch, realError = console.error, asked = [];
+  process.env.CRON_SECRET = "s"; process.env.OPENSTATES_API_KEY = "k";
+  // No state bill list is due, so only local lists are downloaded.
+  const { STATE_NAMES } = require("../api/_states.js");
+  fake.files.set("states/index.json", { body: JSON.stringify(Object.fromEntries(Object.keys(STATE_NAMES).map(c => [c, { at: Date.now(), inSession: false }]))), etag: '"i"', at: new Date() });
+  global.fetch = async u => { asked.push(String(u)); return answer(String(u)); };
+  console.error = () => {};
+  const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; }, send(b) { this.body = b; } };
+  try { await require("../api/refresh.js")({ method: "GET", headers: { authorization: "Bearer s" }, query: {} }, res); }
+  finally { global.fetch = realFetch; console.error = realError; for (const k of ["CRON_SECRET", "OPENSTATES_API_KEY"]) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; }
+  return { res, asked };
+}
+const saved = (fake, p) => JSON.parse(fake.files.get(p).body);
+const day = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+const okAll = async u => ({ ok: true, status: 200, json: async () => /civicclerk/.test(u) ? { value: [{ id: 9, eventName: "Council", startDateTime: day + "T18:00:00Z", isPublished: "Published" }] } : [], text: async () => "" });
+
+test("a run downloads every connected government and saves one file per state, once each", () => withStore(async fake => {
+  const feeds = require("../registry/local-feeds.json").feeds, states = new Set(feeds.map(f => f.state));
+  let writes = 0; const put = fake.put; fake.put = (p, ...a) => { if (p.startsWith("local/")) writes++; return put(p, ...a); };
+  const { res } = await run(fake, okAll);
+  assert.strictEqual(res.code, 200);
+  assert.strictEqual(Object.keys(saved(fake, "local/index-2.json")).length, feeds.length);
+  for (const f of feeds) assert.ok(saved(fake, `local/by-state/${f.state}.json`).feeds[f.id], f.id);
+  assert.strictEqual(writes, states.size + 1);
+  // Nothing is due straight after, so nothing is asked of any agenda system.
+  assert.deepStrictEqual((await run(fake, okAll)).asked, []);
+}));
+test("a government that can't be reached keeps its last good list, beside its neighbor's new one", () => withStore(async fake => {
+  const old = { at: new Date(Date.now() - 5 * 3600e3).toISOString(), items: [{ id: "old" }] };
+  fake.files.set("local/by-state/CA.json", { body: JSON.stringify({ feeds: { "ca-oakland": old, "ca-gone": old } }), etag: '"o"', at: new Date() });
+  await run(fake, async u => /legistar/.test(u) ? { ok: false, status: 403 } : okAll(u));
+  const ca = saved(fake, "local/by-state/CA.json").feeds;
+  assert.deepStrictEqual(ca["ca-oakland"], old);
+  assert.strictEqual(ca["ca-clovis"].items[0].id, "cc-clovisca-9");
+  assert.strictEqual(ca["ca-gone"], undefined, "a government no longer connected drops out");
+  assert.ok(saved(fake, "local/index-2.json")["ca-oakland"].errAt);
+}));
+test("the store saying 'too many requests' once doesn't lose a list; saying it twice is still an error", () => withStore(async fake => {
+  store._rate.waitMs = 1;
+  const put = fake.put; let no = 1;
+  fake.put = async (...a) => { if (no-- > 0) throw new Error("Vercel Blob: 429 Too Many Requests"); return put(...a); };
+  await store.write("x.json", { a: 1 });
+  assert.deepStrictEqual((await store.read("x.json")).data, { a: 1 });
+  no = 2; await assert.rejects(store.write("x.json", { a: 2 }), /429/);
+}));

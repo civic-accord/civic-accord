@@ -69,7 +69,7 @@ const squash = t => decode(t).replace(/^[\s*]+/, "");
 // Not a chance to take part: a session closed to the public, or a notice that members may be at the same event.
 const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|^\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
 // A date written into the meeting's name ("January 5, 2027 City Council", "1/11/27 Regular Meeting"), as YYYY-MM-DD.
-const NAMED_DATE = /\b(?:(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4}))\b/i;
+const NAMED_DATE = /\b(?:(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4}))\b/i;
 function dateInName(name) {
   const m = NAMED_DATE.exec(name); if (!m) return null;
   const y = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : m[6], mo = m[1] || MONTHS[m[4].toLowerCase()], d = m[2] || m[5];
