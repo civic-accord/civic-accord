@@ -44,8 +44,8 @@ for (const f of data.feeds) {
 }
 
 async function checkLive() {
-  const { localMeetings } = require("../api/_local.js");
-  const hit = async (url) => { const r = await fetch(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)" }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`); return r; };
+  const { localMeetings } = require("../api/_local.js"), { agentFor } = require("../api/_shared.js");
+  const hit = async (url) => { const r = await fetch(url, { headers: { "User-Agent": agentFor(url) }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${r.status} from ${new URL(url).host}`); return r; };
   const getJSON = async url => (await hit(url)).json(), getText = async url => (await hit(url)).text();
   for (const f of data.feeds) {
     if (f.paused) { console.log(`${f.id}: paused (${f.pausedNote}); not checked live`); continue; }

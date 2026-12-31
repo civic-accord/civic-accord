@@ -66,6 +66,14 @@ function onlyRead(req, res) {
 const TIMEOUT_MS = 10000, SLOW_HOSTS = { "v3.openstates.org": 25000 };
 function fetchWithTimeout(url, opts) { const ms = SLOW_HOSTS[new URL(url).host] || TIMEOUT_MS; return fetch(url, { ...(opts || {}), signal: AbortSignal.timeout(ms) }); }
 
+// Every call says who is asking. Most sources get Civic Accord's name and web address.
+// Legistar's Web API is the exception. Since a security incident at Granicus (which runs Legistar) in December 2026 it
+// refuses many programs by name. Other civic projects report that Granicus support and the New York City Council told
+// them API programs must send the name below. Granicus hasn't published this, so confirm it with Granicus or the city
+// before this goes live. The name is used for that one host only. If it's refused too, don't try others: ask.
+const AGENT = "CivicAccord/1.0 (+https://civicaccord.org)", AGENTS = { "webapi.legistar.com": "GovMeetingsLegistarAPI" };
+function agentFor(url) { return AGENTS[new URL(url).hostname] || AGENT; }
+
 // 3. A spending limit per source in this server copy, kept under the source's own limit, with a pause after it says "busy".
 const BUDGET = new Map();
 function spend(host, perMinute) {
@@ -110,7 +118,7 @@ async function getJSON(url, headers, limits, use) {
     catch (e) { if (e.busy || use === "refresh") throw e; console.error("[shared limit]", e && e.message); }
   }
   if (!counted && limits && limits[host]) spend(host, limits[host]);
-  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", ...(headers || {}) } });
+  const r = await fetchWithTimeout(url, { headers: { "User-Agent": agentFor(url), ...(headers || {}) } });
   if (!r.ok) {
     if (r.status === 429) { pause(host, 60e3); if (shared && store.on()) await store.pauseAll(shared.name, 60e3); }
     const e = new Error(`${r.status} from ${host}`); e.status = r.status; throw e;
@@ -120,9 +128,9 @@ async function getJSON(url, headers, limits, use) {
 
 // A page or feed as text (agenda systems that publish HTML or RSS rather than JSON). Capped at 2 MB.
 async function getText(url) {
-  const r = await fetchWithTimeout(url, { headers: { "User-Agent": "CivicAccord/1.0 (+https://civicaccord.org)", "Accept": "text/html, application/rss+xml, application/xml, text/xml" } });
+  const r = await fetchWithTimeout(url, { headers: { "User-Agent": agentFor(url), "Accept": "text/html, application/rss+xml, application/xml, text/xml" } });
   if (!r.ok) { const e = new Error(`${r.status} from ${new URL(url).host}`); e.status = r.status; throw e; }
   const t = await r.text();
   return t.length > 2e6 ? t.slice(0, 2e6) : t;
 }
-module.exports = { canonical, memo, asOf, isStale, onlyRead, fetchWithTimeout, publicError, getJSON, getText, openStatesCaps };
+module.exports = { canonical, memo, asOf, isStale, onlyRead, fetchWithTimeout, publicError, getJSON, getText, agentFor, openStatesCaps };
