@@ -66,37 +66,57 @@ function parseCivicPlusPage(html, feed) {
 // local time, so it is read as written and never shifted; and midnight means no time was entered, so none is shown.
 const clock = t => { const m = /T(\d{2}):(\d{2})/.exec(String(t || "")); if (!m || (m[1] === "00" && m[2] === "00")) return null; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
 const squash = t => decode(t).replace(/^[\s*]+/, "");
+// Not a chance to take part: a session closed to the public, or a notice that members may be at the same event.
+const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|^\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
+// A date written into the meeting's name ("January 5, 2027 City Council", "1/11/27 Regular Meeting"), as YYYY-MM-DD.
+const NAMED_DATE = /\b(?:(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4}))\b/i;
+function dateInName(name) {
+  const m = NAMED_DATE.exec(name); if (!m) return null;
+  const y = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : m[6], mo = m[1] || MONTHS[m[4].toLowerCase()], d = m[2] || m[5];
+  return { iso: `${y}-${pad(mo)}-${pad(d)}`, text: m[0] };
+}
+// Words that say what sort of meeting it is but not whose. A name made only of these gets its group from the portal's
+// own category: "Organizational Meeting" becomes "County Council: Organizational Meeting".
+const PLAIN = /\b(regular|special|called|annual|emergency|organizational|reorganizational|work|study|working|executive|joint|public|budget|session|meeting|workshop|hearing|retreat|event|agenda|one|time|am|pm|the|of|and|a)s?\b|[\d\W_]+/gi;
 function parseCivicClerkEvents(list, feed) {
-  const out = [];
+  const out = new Map();
   for (const e of Array.isArray(list) ? list : []) {
     if (!e || !Number.isInteger(e.id) || e.isDeleted || (e.isPublished && e.isPublished !== "Published")) continue;
     const iso = String(e.startDateTime || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !inWindow(iso, feed.tz)) continue;
-    const name = squash(e.eventName), group = squash(e.categoryName || e.eventCategoryName);
-    if ([name, e.eventNotice, e.agendaName].some(calledOff)) continue;
-    // "Organizational Meeting" alone doesn't say whose; the portal's own category does ("County Council").
-    const body = !name ? group || "Meeting" : !group || name.toLowerCase().includes(group.toLowerCase()) ? name : `${group}: ${name}`;
+    let name = squash(e.eventName);
+    const group = squash(e.categoryName || e.eventCategoryName);
+    if ([name, e.eventNotice, e.agendaName].some(calledOff) || notOpen(name)) continue;
+    // The date is shown after every name, so one that's already in the name is dropped if it's the same date. If it's a
+    // different date, the name stays as written and the card says to check, because one of the two is a mistake.
+    const said = dateInName(name), clash = said && said.iso !== iso;
+    if (said && !clash) name = name.replace(said.text, " ").replace(/\s+/g, " ").replace(/^[\s,:-]+|[\s,:-]+$/g, "");
+    if (/^one time event$/i.test(name)) name = "";
+    const body = !name ? group || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
     const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
     const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
-    out.push(meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at}` : "", posted ? "Agenda posted" : "Agenda not posted yet"].filter(Boolean).join(" · ")));
+    const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : ""].filter(Boolean).join(" · "));
+    // Some portals carry the same meeting twice. One is enough, and the one with the agenda is the useful one.
+    const same = `${body}|${iso}|${at}`.toLowerCase(), had = out.get(same);
+    if (!had || (posted && !had.posted)) out.set(same, { m, posted });
   }
-  return out;
+  return [...out.values()].map(x => x.m);
 }
 const CIVICCLERK_PAGES = 8;
 async function civicClerk(feed, getJSON) {
   const base = `https://${feed.client}.api.civicclerk.com/`, now = new Date();
   const from = dayIn(now, feed.tz), until = dayIn(new Date(now.getTime() + DAYS * 864e5), feed.tz);
   let url = `${base}v1/Events?$filter=${encodeURIComponent(`startDateTime ge ${from}T00:00:00Z and startDateTime le ${until}T23:59:59Z`)}&$orderby=${encodeURIComponent("startDateTime asc, eventName asc")}`;
-  const seen = new Map();
+  const all = [], ids = new Set();
   // The list comes 15 meetings at a time, each page naming the next. Only this government's own address is followed.
   for (let i = 0; url && i < CIVICCLERK_PAGES; i++) {
     const page = await getJSON(url);
     if (!page || !Array.isArray(page.value)) throw new Error(`unexpected answer from ${feed.client}.api.civicclerk.com`);
-    for (const m of parseCivicClerkEvents(page.value, feed)) seen.set(m.id, m);
+    for (const e of page.value) if (e && !ids.has(e.id)) { ids.add(e.id); all.push(e); }
     const next = https(page["@odata.nextLink"]);
     url = next && next.startsWith(base) && next !== url ? next : null;
   }
-  return [...seen.values()].sort((a, b) => a.meets.localeCompare(b.meets));
+  return parseCivicClerkEvents(all, feed).sort((a, b) => a.meets.localeCompare(b.meets));
 }
 
 // Upcoming public meetings from a local government's own agenda system, next 30 days. getJSON fetches JSON;

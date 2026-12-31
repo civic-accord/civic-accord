@@ -55,7 +55,7 @@
   },
   {
    "id": "ga-cobb-county",
-   "name": "Cobb County Board of Commissioners",
+   "name": "Cobb County",
    "state": "GA",
    "level": "county",
    "countyId": "13067",
@@ -68,7 +68,7 @@
   },
   {
    "id": "mi-macomb-county",
-   "name": "Macomb County Board of Commissioners",
+   "name": "Macomb County",
    "state": "MI",
    "level": "county",
    "countyId": "26099",
@@ -81,7 +81,7 @@
   },
   {
    "id": "fl-pasco-county",
-   "name": "Pasco County Commission",
+   "name": "Pasco County",
    "state": "FL",
    "level": "county",
    "countyId": "12101",
@@ -94,7 +94,7 @@
   },
   {
    "id": "pa-delaware-county",
-   "name": "Delaware County Council",
+   "name": "Delaware County",
    "state": "PA",
    "level": "county",
    "countyId": "42045",
@@ -107,7 +107,7 @@
   },
   {
    "id": "fl-st-lucie-county",
-   "name": "St. Lucie County Commission",
+   "name": "St. Lucie County",
    "state": "FL",
    "level": "county",
    "countyId": "12111",
@@ -120,7 +120,7 @@
   },
   {
    "id": "nc-cumberland-county",
-   "name": "Cumberland County Board of Commissioners",
+   "name": "Cumberland County",
    "state": "NC",
    "level": "county",
    "countyId": "37051",
@@ -133,7 +133,7 @@
   },
   {
    "id": "mn-washington-county",
-   "name": "Washington County Board",
+   "name": "Washington County",
    "state": "MN",
    "level": "county",
    "countyId": "27163",
@@ -146,7 +146,7 @@
   },
   {
    "id": "ca-butte-county",
-   "name": "Butte County Board of Supervisors",
+   "name": "Butte County",
    "state": "CA",
    "level": "county",
    "countyId": "06007",
@@ -159,7 +159,7 @@
   },
   {
    "id": "la-ascension-parish",
-   "name": "Ascension Parish Council",
+   "name": "Ascension Parish",
    "state": "LA",
    "level": "county",
    "countyId": "22005",
@@ -172,7 +172,7 @@
   },
   {
    "id": "ga-columbia-county",
-   "name": "Columbia County Board of Commissioners",
+   "name": "Columbia County",
    "state": "GA",
    "level": "county",
    "countyId": "13073",
@@ -185,7 +185,7 @@
   },
   {
    "id": "ak-fairbanks-north-star-borough",
-   "name": "Fairbanks North Star Borough Assembly",
+   "name": "Fairbanks North Star Borough",
    "state": "AK",
    "level": "county",
    "countyId": "02090",
@@ -198,7 +198,7 @@
   },
   {
    "id": "md-kent-county",
-   "name": "Kent County Commissioners",
+   "name": "Kent County",
    "state": "MD",
    "level": "county",
    "countyId": "24029",
@@ -211,7 +211,7 @@
   },
   {
    "id": "nv-churchill-county",
-   "name": "Churchill County Commission",
+   "name": "Churchill County",
    "state": "NV",
    "level": "county",
    "countyId": "32001",
@@ -224,7 +224,7 @@
   },
   {
    "id": "ms-hancock-county",
-   "name": "Hancock County Board of Supervisors",
+   "name": "Hancock County",
    "state": "MS",
    "level": "county",
    "countyId": "28045",
@@ -237,7 +237,7 @@
   },
   {
    "id": "ks-riley-county",
-   "name": "Riley County Commission",
+   "name": "Riley County",
    "state": "KS",
    "level": "county",
    "countyId": "20161",
@@ -250,7 +250,7 @@
   },
   {
    "id": "tn-fayette-county",
-   "name": "Fayette County Commission",
+   "name": "Fayette County",
    "state": "TN",
    "level": "county",
    "countyId": "47047",
@@ -263,7 +263,7 @@
   },
   {
    "id": "al-mobile",
-   "name": "Mobile City Council",
+   "name": "City of Mobile",
    "state": "AL",
    "level": "city",
    "placeId": "0150000",
@@ -276,7 +276,7 @@
   },
   {
    "id": "co-fort-collins",
-   "name": "Fort Collins City Council",
+   "name": "City of Fort Collins",
    "state": "CO",
    "level": "city",
    "placeId": "0827425",
@@ -289,7 +289,7 @@
   },
   {
    "id": "mo-springfield",
-   "name": "Springfield City Council",
+   "name": "City of Springfield",
    "state": "MO",
    "level": "city",
    "placeId": "2970000",
@@ -302,7 +302,7 @@
   },
   {
    "id": "mo-independence",
-   "name": "Independence City Council",
+   "name": "City of Independence",
    "state": "MO",
    "level": "city",
    "placeId": "2935000",
@@ -315,7 +315,7 @@
   },
   {
    "id": "co-arvada",
-   "name": "Arvada City Council",
+   "name": "City of Arvada",
    "state": "CO",
    "level": "city",
    "placeId": "0803455",
@@ -328,7 +328,7 @@
   },
   {
    "id": "co-pueblo",
-   "name": "Pueblo City Council",
+   "name": "City of Pueblo",
    "state": "CO",
    "level": "city",
    "placeId": "0862000",
@@ -341,7 +341,7 @@
   },
   {
    "id": "ca-clovis",
-   "name": "Clovis City Council",
+   "name": "City of Clovis",
    "state": "CA",
    "level": "city",
    "placeId": "0614218",
@@ -354,7 +354,7 @@
   },
   {
    "id": "tx-midland",
-   "name": "Midland City Council",
+   "name": "City of Midland",
    "state": "TX",
    "level": "city",
    "placeId": "4848072",
@@ -367,7 +367,7 @@
   },
   {
    "id": "tx-mansfield",
-   "name": "Mansfield City Council",
+   "name": "City of Mansfield",
    "state": "TX",
    "level": "city",
    "placeId": "4846452",
@@ -380,7 +380,7 @@
   },
   {
    "id": "al-tuscaloosa",
-   "name": "Tuscaloosa City Council",
+   "name": "City of Tuscaloosa",
    "state": "AL",
    "level": "city",
    "placeId": "0177256",
@@ -393,7 +393,7 @@
   },
   {
    "id": "in-carmel",
-   "name": "Carmel City Council",
+   "name": "City of Carmel",
    "state": "IN",
    "level": "city",
    "placeId": "1810342",
@@ -406,7 +406,7 @@
   },
   {
    "id": "nh-nashua",
-   "name": "Nashua Board of Aldermen",
+   "name": "City of Nashua",
    "state": "NH",
    "level": "city",
    "placeId": "3350260",
@@ -419,7 +419,7 @@
   },
   {
    "id": "ct-norwalk",
-   "name": "Norwalk Common Council",
+   "name": "City of Norwalk",
    "state": "CT",
    "level": "city",
    "placeId": "0955990",
@@ -432,7 +432,7 @@
   },
   {
    "id": "ok-lawton",
-   "name": "Lawton City Council",
+   "name": "City of Lawton",
    "state": "OK",
    "level": "city",
    "placeId": "4041850",
@@ -445,7 +445,7 @@
   },
   {
    "id": "nm-santa-fe",
-   "name": "Santa Fe City Council",
+   "name": "City of Santa Fe",
    "state": "NM",
    "level": "city",
    "placeId": "3570500",
@@ -458,7 +458,7 @@
   },
   {
    "id": "fl-kissimmee",
-   "name": "Kissimmee City Commission",
+   "name": "City of Kissimmee",
    "state": "FL",
    "level": "city",
    "placeId": "1236950",
@@ -471,7 +471,7 @@
   },
   {
    "id": "nd-bismarck",
-   "name": "Bismarck City Commission",
+   "name": "City of Bismarck",
    "state": "ND",
    "level": "city",
    "placeId": "3807200",
@@ -484,7 +484,7 @@
   },
   {
    "id": "me-portland",
-   "name": "Portland City Council",
+   "name": "City of Portland",
    "state": "ME",
    "level": "city",
    "placeId": "2360545",
@@ -497,7 +497,7 @@
   },
   {
    "id": "ar-bentonville",
-   "name": "Bentonville City Council",
+   "name": "City of Bentonville",
    "state": "AR",
    "level": "city",
    "placeId": "0505320",
@@ -510,7 +510,7 @@
   },
   {
    "id": "mn-edina",
-   "name": "Edina City Council",
+   "name": "City of Edina",
    "state": "MN",
    "level": "city",
    "placeId": "2718188",
@@ -523,7 +523,7 @@
   },
   {
    "id": "wv-charleston",
-   "name": "Charleston City Council",
+   "name": "City of Charleston",
    "state": "WV",
    "level": "city",
    "placeId": "5414600",
@@ -536,7 +536,7 @@
   },
   {
    "id": "va-charlottesville",
-   "name": "Charlottesville City Council",
+   "name": "City of Charlottesville",
    "state": "VA",
    "level": "city",
    "countyId": "51540",
@@ -550,7 +550,7 @@
   },
   {
    "id": "or-oregon-city",
-   "name": "Oregon City Commission",
+   "name": "Oregon City",
    "state": "OR",
    "level": "city",
    "placeId": "4155200",
@@ -563,7 +563,7 @@
   },
   {
    "id": "wa-des-moines",
-   "name": "Des Moines City Council",
+   "name": "City of Des Moines",
    "state": "WA",
    "level": "city",
    "placeId": "5317635",
@@ -576,7 +576,7 @@
   },
   {
    "id": "ak-juneau",
-   "name": "Juneau Assembly",
+   "name": "City and Borough of Juneau",
    "state": "AK",
    "level": "city",
    "countyId": "02110",
@@ -590,7 +590,7 @@
   },
   {
    "id": "wi-de-pere",
-   "name": "De Pere Common Council",
+   "name": "City of De Pere",
    "state": "WI",
    "level": "city",
    "placeId": "5519775",
@@ -603,7 +603,7 @@
   },
   {
    "id": "ny-geneva",
-   "name": "Geneva City Council",
+   "name": "City of Geneva",
    "state": "NY",
    "level": "city",
    "placeId": "3628640",
@@ -616,7 +616,7 @@
   },
   {
    "id": "oh-kent",
-   "name": "Kent City Council",
+   "name": "City of Kent",
    "state": "OH",
    "level": "city",
    "placeId": "3939872",
@@ -629,7 +629,7 @@
   },
   {
    "id": "sd-spearfish",
-   "name": "Spearfish City Council",
+   "name": "City of Spearfish",
    "state": "SD",
    "level": "city",
    "placeId": "4660020",
@@ -642,7 +642,7 @@
   },
   {
    "id": "ia-grinnell",
-   "name": "Grinnell City Council",
+   "name": "City of Grinnell",
    "state": "IA",
    "level": "city",
    "placeId": "1933105",
@@ -655,7 +655,7 @@
   },
   {
    "id": "ne-scottsbluff",
-   "name": "Scottsbluff City Council",
+   "name": "City of Scottsbluff",
    "state": "NE",
    "level": "city",
    "placeId": "3144245",
@@ -668,7 +668,7 @@
   },
   {
    "id": "az-show-low",
-   "name": "Show Low City Council",
+   "name": "City of Show Low",
    "state": "AZ",
    "level": "city",
    "placeId": "0466470",
@@ -681,7 +681,7 @@
   },
   {
    "id": "fl-pensacola",
-   "name": "Pensacola City Council",
+   "name": "City of Pensacola",
    "state": "FL",
    "level": "city",
    "placeId": "1255925",
