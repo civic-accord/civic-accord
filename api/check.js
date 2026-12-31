@@ -142,7 +142,23 @@ const plain = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[
 async function agendaText(u) {
   const r = await fetch(u, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status));
   const b = Buffer.from(await r.arrayBuffer()), isPdf = b.slice(0, 5).toString("latin1") === "%PDF-";
-  return { t: (isPdf ? pdfText(b) : /html/i.test(r.headers.get("content-type") || "") ? plain(b.toString("utf8")) : "").replace(/\s+/g, " ").trim().slice(0, 6000), kind: isPdf ? "pdf" : (r.headers.get("content-type") || "?").slice(0, 20) };
+  return { t: (isPdf ? pdfText(b) : b.slice(0, 4).toString("latin1") === "PK\x03\x04" ? docx(b) : /html/i.test(r.headers.get("content-type") || "") ? plain(b.toString("utf8")) : "").replace(/\s+/g, " ").trim().slice(0, 6000), kind: isPdf ? "pdf" : (r.headers.get("content-type") || "?").slice(0, 20) };
+}
+const zlib = require("zlib");
+function docx(b) { // the words of a Word file: the document.xml entry of the zip
+  for (let i = b.indexOf("PK\x01\x02", 0, "latin1"); i >= 0; i = b.indexOf("PK\x01\x02", i + 4, "latin1")) {
+    const n = b.readUInt16LE(i + 28), name = b.slice(i + 46, i + 46 + n).toString("latin1"); if (name !== "word/document.xml") continue;
+    const size = b.readUInt32LE(i + 20), at = b.readUInt32LE(i + 42), st = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), d = b.slice(st, st + size), x = (b.readUInt16LE(i + 10) === 8 ? zlib.inflateRawSync(d) : d).toString("utf8");
+    return x.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  } return "";
+}
+async function robots(host) { // may a program with no rule of its own read /AgendaCenter?
+  let t; try { t = (await text(`https://${host}/robots.txt`, 8000)).t; } catch (e) { return /^4\d\d$/.test(e.message) ? "none" : "?" + String(e.message).slice(0, 8); }
+  if (/<html/i.test(t.slice(0, 500))) return "none"; const groups = []; let cur = null, last = "";
+  for (const l of t.split(/\r?\n/)) { const m = /^\s*([A-Za-z-]+)\s*:\s*(.*?)\s*(#.*)?$/.exec(l); if (!m) continue; const k = m[1].toLowerCase(); if (k === "user-agent") { if (last !== "user-agent") groups.push(cur = { ua: [], r: [] }); cur.ua.push(m[2].toLowerCase()); } else if (cur && (k === "disallow" || k === "allow") && m[2]) cur.r.push([k, m[2]]); last = k; }
+  const g = groups.filter(g => g.ua.some(u => u === "*" || u === "civicaccord")); let best = ["allow", ""];
+  for (const x of g) for (const [k, p] of x.r) { const re = new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"), "i"); if (["/AgendaCenter", "/AgendaCenter/ViewFile/Agenda/_01042027-1"].some(q => re.test(q)) && p.length > best[1].length) best = [k, p]; }
+  return best[0] === "allow" ? "ok" : "NO " + best[1];
 }
 const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 function allDates(t) { // dates in running text, spaces inside words forgiven
@@ -163,7 +179,8 @@ async function cpDeep([slug, dom]) {
     else if (td.includes(x.meets)) title++; else sys++;
     if (/different date/.test(x.summary)) bad.push(`TITLE ${named} listed ${x.meets.slice(5)}`); if (ds.length && !ds.includes(x.meets)) bad.push(`DOC ${named} listed ${x.meets.slice(5)} doc ${ds.slice(0, 3).join(",")}`); } }));
   for (const x of shown.slice(6)) if (/different date/.test(x.summary)) bad.push(`TITLE ${x.title.slice(0, 60)} listed ${x.meets.slice(5)}`);
-  return { row: [slug, host, items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
+  const c = readCenter(r.t), isMain = x => /council|commissioners|board of (the )?(alder|select|supervis|trustee|mayor)|supervisors|trustees|select ?board|alder|(city|town|county|village|borough|township) (commission|board)|commissioners. court|legislature/i.test(x.body + " " + x.ti) && !/zoning|adjust|appeal|review|planning|library|school|aging|arts|cultur|youth/i.test(x.body), mainN = [...c.up, ...c.past].filter(isMain);
+  return { row: [slug, host, (mainN.length ? "M" + mainN.length : "M0"), await robots(host), items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
 }
 module.exports = async (req, res) => {
   if (req.query.cpd) {
