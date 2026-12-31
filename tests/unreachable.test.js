@@ -10,7 +10,7 @@ async function openCA(legistar) {
   for (const k of Object.keys(require.cache)) if (/\/api\/[^/]+\.js$/.test(k)) delete require.cache[k];
   for (const k of ["CONGRESS_API_KEY", "OPENSTATES_API_KEY", "BLOB_READ_WRITE_TOKEN", "BLOB_STORE_ID"]) delete process.env[k];
   const realFetch = global.fetch, realError = console.error, logged = [], res = { h: {}, setHeader(k, v) { this.h[k] = v; }, status() { return this; }, send(b) { this.body = b; } };
-  global.fetch = async u => String(u).includes("webapi.legistar.com") ? legistar() : { ok: true, status: 200, json: async () => ({ results: [] }), text: async () => "" };
+  global.fetch = async u => String(u).includes("webapi.legistar.com") ? legistar() : { ok: true, status: 200, json: async () => ({ results: [], value: [] }), text: async () => "" };
   console.error = (...a) => logged.push(a.join(" "));
   try { await require("../api/open.js")({ method: "GET", url: "/api/open?state=CA", query: { state: "CA" } }, res); }
   finally { global.fetch = realFetch; console.error = realError; }
@@ -26,6 +26,11 @@ test("Oakland refused: a notice with the city's calendar instead of an error, an
   assert.deepStrictEqual(out.unavailable.map(u => [u.id, u.url]), [["ca-oakland", "https://oakland.legistar.com/Calendar.aspx"]]);
   assert.strictEqual(cache, "public, s-maxage=120");
   assert.ok(logged.some(l => /403 from webapi\.legistar\.com/.test(l)));
+});
+test("every connected government in the state is named, so a resident can find theirs or see that it isn't there", async () => {
+  const { out } = await openCA(refused);
+  assert.deepStrictEqual(out.local.map(g => g.id).sort(), feeds.filter(f => f.state === "CA").map(f => f.id).sort());
+  assert.deepStrictEqual(out.local.find(g => g.id === "ca-oakland"), { id: "ca-oakland", name: "Oakland City Council", level: "city", countyId: null, placeId: "0653000", townId: null });
 });
 test("Oakland answering again: the meetings are listed and the notice is gone, with nothing to switch off", async () => {
   const { out } = await openCA(answers);

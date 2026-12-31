@@ -330,6 +330,7 @@ ol.path li.planned::before{border-style:dashed}
     <details class="morefilters"><summary>More filters</summary><div class="filters">
       <label for="lvl" style="position:absolute;left:-9999px">Show</label><select id="lvl"><option value="">All governments</option><option value="federal">Federal</option><option value="state">State</option><option value="local">Local</option></select>
       <label for="kind" style="position:absolute;left:-9999px">Type</label><select id="kind"><option value="">All types</option></select>
+      <span id="govw" hidden><label for="gov" style="position:absolute;left:-9999px">Local government</label><select id="gov"><option value="">All connected local governments</option></select></span>
     </div></details>
     <p class="meta" id="where"></p>
     <p class="meta" id="count" aria-live="polite">Loading what's open…</p>
@@ -343,7 +344,7 @@ ol.path li.planned::before{border-style:dashed}
     <p class="meta">Every item comes directly from an official or public-interest source, with no AI summaries. Each card links to the original.</p>
     <ul class="plain" id="sources"></ul>
     <div id="notconn"></div>
-    <p class="meta">More city, county, and school board agendas can be added as local hosts connect their governments' public feeds.</p>
+    <p class="meta">Most local governments aren't connected yet. If yours isn't in the list, its meetings aren't shown here, even though it holds them. <a href="https://github.com/civic-accord/civic-accord/blob/main/registry/CONNECT.md" style="color:var(--koa)">How to connect a government</a>.</p>
   </section>
   <footer><nav class="footnav" aria-label="More"><a href="/how.html">How it works</a><a href="/learn.html">Learn</a><a href="https://github.com/civic-accord/civic-accord">Code and data</a></nav><span>Civic Accord · an open, nonpartisan example</span><span id="fetched"></span><span><a href="how.html" style="color:inherit">How it works</a> · <a href="https://github.com/civic-accord/civic-accord" style="color:inherit">Code</a></span></footer>
 </div>

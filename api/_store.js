@@ -15,6 +15,14 @@
 if (!process.env.VERCEL_BLOB_RETRIES) process.env.VERCEL_BLOB_RETRIES = "1";
 const WAIT_MS = 5000;
 
+// The store now and then answers "too many requests" for a moment, even at a low rate. Wait a little and ask once more,
+// so one such answer doesn't cost a scheduled run or a visitor's list.
+const RATE = { waitMs: 1200 };
+async function again(fn) {
+  try { return await fn(); }
+  catch (e) { if (!/\b429\b|too many requests|rate.?limit/i.test(String(e && (e.name + " " + e.message)))) throw e; await new Promise(r => setTimeout(r, RATE.waitMs * (0.8 + Math.random() * 0.4))); return fn(); }
+}
+
 let sdk = null;
 const lib = () => sdk || (sdk = require("@vercel/blob"));
 // A connected store signs in with the project's short-lived Vercel identity token plus BLOB_STORE_ID (no saved
@@ -24,7 +32,7 @@ const on = () => !!(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOK
 // Read a saved JSON file. Returns { data, etag, at } or null if it doesn't exist yet.
 async function read(path) {
   if (!on()) return null;
-  const r = await lib().get(path, { access: "private", useCache: false, abortSignal: AbortSignal.timeout(WAIT_MS) });
+  const r = await again(() => lib().get(path, { access: "private", useCache: false, abortSignal: AbortSignal.timeout(WAIT_MS) }));
   if (!r || r.statusCode !== 200 || !r.stream) return null;
   const text = await new Response(r.stream).text();
   return { data: JSON.parse(text), etag: r.blob.etag || "", at: new Date(r.blob.uploadedAt).getTime() };
@@ -33,11 +41,11 @@ async function read(path) {
 // Save a JSON file. With an etag, the save happens only if nobody else changed the file since it was read.
 // With etag "new", it happens only if the file doesn't exist yet. With no etag, it replaces the file.
 function write(path, data, etag) {
-  return lib().put(path, JSON.stringify(data), {
+  return again(() => lib().put(path, JSON.stringify(data), {
     access: "private", contentType: "application/json; charset=utf-8", addRandomSuffix: false,
     allowOverwrite: etag !== "new", abortSignal: AbortSignal.timeout(WAIT_MS),
     ...(etag && etag !== "new" ? { ifMatch: etag } : {})
-  });
+  }));
 }
 const conflict = e => e && (e.name === "BlobPreconditionFailedError" || /precondition|already exists/i.test(String(e.message)));
 const busy = (why) => Object.assign(new Error("busy: " + why), { busy: true, why });
@@ -95,3 +103,4 @@ async function unlock(name, id) {
 module.exports = { on, read, write, update, take, pauseAll, lock, unlock };
 // For tests: use a stand-in for the store.
 module.exports._setLib = l => { sdk = l; };
+module.exports._rate = RATE;

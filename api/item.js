@@ -209,7 +209,7 @@ async function ruleItem(id) {
 // A local meeting: the parts are the agenda items that have legislation attached, with their official titles, word for word.
 async function localItem(m) {
   const [, client, eventId] = m;
-  const feed = LOCAL.find(f => f.client === client);
+  const feed = LOCAL.find(f => f.system === "legistar" && f.client === client);
   const base = `https://webapi.legistar.com/v1/${client}/events/${eventId}`;
   const e = await getJSON(base);
   let items = [], partial = false;
@@ -239,7 +239,7 @@ async function localItem(m) {
 }
 
 // Load one item by id: { item, errors, fetchedAt }. Shared with the plain-language function (api/plain.js).
-const isValidId = id => { const lm = id.match(LOCAL_ID); return CONGRESS_ID.test(id) || STATE_ID.test(id) || RULE_ID.test(id) || !!(lm && LOCAL.some(f => f.client === lm[1])); };
+const isValidId = id => { const lm = id.match(LOCAL_ID); return CONGRESS_ID.test(id) || STATE_ID.test(id) || RULE_ID.test(id) || !!(lm && LOCAL.some(f => f.system === "legistar" && f.client === lm[1])); };
 async function loadItem(id) {
   const lm = id.match(LOCAL_ID), valid = isValidId(id);
   const out = { fetchedAt: new Date().toISOString(), id, item: null, errors: [], valid };
