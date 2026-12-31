@@ -225,6 +225,17 @@ module.exports = async (req, res) => {
     } catch (e) { r[f.id] = e.message; } } }));
     return res.status(200).json(r);
   }
+  if (req.query.live2) { // counts on the public site, by government: a = the first 138, b = the 207 added
+    const F = require("../registry/local-feeds.json").feeds, S = [...new Set(F.map(f => f.state))], r = { a: {}, b: {}, aMeet: 0, bMeet: 0, missing: [], unavailable: [], errors: [], slow: [], oldest: null, dewitt: [], gone: [] }; let i = 0;
+    await Promise.all([0, 1, 2].map(async () => { while (i < S.length) { const st = S[i++], t0 = Date.now(); try {
+      const d = await (await fetch("https://civicaccord.org/api/open?state=" + st, { headers: UA, signal: AbortSignal.timeout(40000) })).json(); if (Date.now() - t0 > 5000) r.slow.push(st + (Date.now() - t0));
+      const un = (d.unavailable || []).map(x => x.id), here = new Set((d.local || []).map(l => l.id)); r.unavailable.push(...un); r.errors.push(...(d.errors || []).map(e => st + ": " + String(e.label || JSON.stringify(e)).slice(0, 80)));
+      F.forEach((f, k) => { if (f.state !== st) return; if (!here.has(f.id)) return void r.missing.push(f.id); const n = d.items.filter(x => x.localId === f.id).length, g = k < 138 ? "a" : "b", src = (d.sources || []).find(x => x.label.startsWith(f.name + ":")); if (!un.includes(f.id)) { r[g][f.id] = n; r[g + "Meet"] += n; if (src && (!r.oldest || src.at < r.oldest)) r.oldest = src.at; } });
+      if (st === "NY") r.dewitt = d.items.filter(x => x.localId === "ny-dewitt").map(x => x.title);
+    } catch (e) { r.errors.push(st + " " + e.message); } } }));
+    r.aLoaded = Object.keys(r.a).length; r.bLoaded = Object.keys(r.b).length; r.bZero = Object.keys(r.b).filter(k => !r.b[k]); r.missingN = r.missing.length; if (r.missing.length > 20) r.missing = r.missing.slice(0, 5); if (!req.query.full) delete r.b; r.at = new Date().toISOString();
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r);
+  }
   if (req.query.live) {
     const F = require("../registry/local-feeds.json").feeds, S = [...new Set(F.map(f => f.state))], r = { ok: 0, zero: [], missing: [], errors: [], unavailable: [], items: 0, odd: [], ages: {} }, by = {}; let i = 0;
     await Promise.all([0, 1, 2].map(async () => { while (i < S.length) { const st = S[i++]; try {
