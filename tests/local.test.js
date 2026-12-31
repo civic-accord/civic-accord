@@ -66,6 +66,8 @@ test("CivicPlus Agenda Center: called-off meetings, quorum notices, closed sessi
   assert.strictEqual(read([`Select Board - POSTED ${us(b)} @ 11:49 a.m.`])[0].summary, "Agenda posted");
   assert.match(read([`Regular Meeting ${us(b)}`])[0].summary, /gives a different date, so check the agenda/);
   assert.strictEqual(read(["Work Session (PDF)"])[0].title, `Town Council: Work Session, ${long(a)}`);
+  for (const [t, want] of [[`Regular Meeting Agenda - ${long(a)}`, "Regular Meeting Agenda"], [`${us(a)} Regular Meeting`, "Regular Meeting"], [`${long(a)}, Regular Meeting`, "Regular Meeting"], [`${long(a)}`, "Town Council"], [`Hearing on ${us(a)} at 6 p.m.`, "Hearing at 6 p.m."]]) assert.strictEqual(read([t])[0].title, `${want === "Town Council" ? want : "Town Council: " + want}, ${long(a)}`);
+  assert.ok(read([`Regular Meeting ${us(b)}`])[0].title.includes(us(b)));
   assert.deepStrictEqual(datesIn("Jan. 11, 2027, 1.12.27 and 2027-01-13"), ["2027-01-11", "2027-01-12", "2027-01-13"]);
 });
 
