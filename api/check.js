@@ -63,9 +63,34 @@ async function sites(c) {
   }
   return { tried };
 }
+// Reads every upcoming posted agenda (up to 7) and up to 4 recent ones, and reports each one whose date or start time differs.
+async function deep(c) {
+  const base = `https://${c.client}.api.civicclerk.com/v1/`, all = [];
+  let url = `${base}Events?$filter=${encodeURIComponent(`startDateTime ge ${day(-30, c.tz)}T00:00:00Z and startDateTime le ${day(30, c.tz)}T23:59:59Z`)}&$orderby=${encodeURIComponent("startDateTime asc, eventName asc")}`;
+  for (let i = 0; url && i < 12; i++) { const p = await getJSON(url); all.push(...p.value); const n = p["@odata.nextLink"]; url = n && n.startsWith(base) ? n : null; }
+  const up = parseCivicClerkEvents(all, { ...c, name: c.cn }), ids = new Set(up.map(i => Number(i.id.split("-").pop()))), today = day(0, c.tz);
+  const ag = all.filter(e => (e.publishedFiles || []).some(f => /^agenda$/i.test(f.type || "")));
+  const pick = [...ag.filter(e => ids.has(e.id)).slice(0, 7), ...ag.filter(e => e.startDateTime.slice(0, 10) < today && !/cancel/i.test(e.eventName)).reverse().slice(0, 4)];
+  let ok = 0, okUp = 0, blank = 0; const bad = [];
+  for (const e of pick) {
+    const f = e.publishedFiles.find(f => /^agenda$/i.test(f.type || "")), iso = e.startDateTime.slice(0, 10), [y, m, d] = iso.split("-").map(Number), hh = Number(e.startDateTime.slice(11, 13)), mm = e.startDateTime.slice(14, 16);
+    try {
+      let { t } = await text(`${base}Meetings/GetMeetingFileStream(fileId=${f.fileId},plainText=true)`, 12000);
+      t = t.slice(0, 2e5).replace(/\\[rn]/g, " ").replace(/\s+/g, " "); if (t.length < 80) { blank++; continue; }
+      const h12 = hh % 12 || 12, ap = hh < 12 ? "a" : "p", head = t.slice(0, 8000);
+      const dateOk = new RegExp(`${M[m - 1].slice(0, 3)}[a-z]*\\.?\\s*0?${d}(st|nd|rd|th)?\\b|\\b0?${m}[/.-]0?${d}[/.-](${y}|${y % 100})\\b|\\b0?${d}(st|nd|rd|th)? (day )?(of )?${M[m - 1]}`, "i").test(head);
+      const timeOk = new RegExp(`\\b0?${h12}\\s*(:\\s*${mm}${mm === "00" ? "|" : ""})(:00)?\\s*(\\(?${ap}\\.?\\s*m|o.clock)|\\b${String(hh).padStart(2, "0")}:?${mm}\\b${hh === 12 && mm === "00" ? "|\\bnoon\\b" : ""}`, "i").test(head);
+      if (dateOk && timeOk) { ok++; if (ids.has(e.id)) okUp++; continue; }
+      const times = [...new Set(head.match(/\b\d{1,2}(:\d{2})?\s*[ap]\.?\s?m\b/gi) || [])].slice(0, 4), dates = [...new Set(head.match(/\b(Jan|Feb|Nov|Dec)[a-z]*\.? \d{1,2},? 20\d\d/gi) || [])].slice(0, 3);
+      bad.push(`${ids.has(e.id) ? "UP " : ""}${String(e.eventName).slice(0, 45)} ${iso} ${e.startDateTime.slice(11, 16)} #${e.id}: ${dateOk ? "" : "DATE " + dates.join("/")} ${timeOk ? "" : "TIME " + times.join("/")}`);
+    } catch (x) { blank++; }
+  }
+  const odd = up.filter(i => /(11:59 PM|at 1[12](:00)? ?AM? midnight|at 12:\d\d AM|at [1-5]:\d\d AM|at 1[01]:\d\d PM)|gives a different/.test(i.summary) || /\btest\b|FY ?\d|project|template|placeholder|\bfiles?\b|office closed|holiday|party|training|event\b/i.test(i.title)).slice(0, 6).map(i => i.title + " " + i.summary.slice(0, 26));
+  return { up: up.length, withAg: ag.filter(e => ids.has(e.id)).length, ok, okUp, blank, bad: bad.length ? bad : undefined, odd: odd.length ? odd : undefined };
+}
 module.exports = async (req, res) => {
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
   const q = req.query, from = Number(q.from) || 0, n = Math.min(Number(q.n) || 12, 30), part = q.only ? LIST.filter(c => String(q.only).split(",").includes(c.client)) : LIST.slice(from, from + n), out = {};
-  let i = 0; await Promise.all(Array.from({ length: q.mode === "site" ? 6 : 3 }, async () => { while (i < part.length) { const c = part[i++]; try { out[c.client] = q.mode === "site" ? await sites(c) : await portal(c); } catch (e) { out[c.client] = { err: String(e.message).slice(0, 120) }; } } }));
+  let i = 0; await Promise.all(Array.from({ length: q.mode === "site" ? 6 : 3 }, async () => { while (i < part.length) { const c = part[i++]; try { out[c.client] = q.mode === "site" ? await sites(c) : q.mode === "deep" ? await deep(c) : await portal(c); } catch (e) { out[c.client] = { err: String(e.message).slice(0, 120) }; } } }));
   res.setHeader("Cache-Control", "no-store"); res.status(200).json(out);
 };
