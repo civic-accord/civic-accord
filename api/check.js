@@ -104,6 +104,17 @@ async function titles(c) {
 module.exports = async (req, res) => {
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
   if (req.query.peek) { const r = {}; for (const p of String(req.query.peek).split(",").slice(0, 14)) try { r[p] = await peek(p); } catch (e) { r[p] = e.message; } res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
+  if (req.query.skips) {
+    const F = require("../registry/local-feeds.json").feeds.slice(0, 38).filter(f => f.system === "civicclerk").concat(require("../registry/local-feeds.json").feeds.filter(f => f.client === "dewittny")), r = {}; let i = 0;
+    await Promise.all([0, 1, 2].map(async () => { while (i < F.length) { const f = F[i++]; try {
+      const all = []; let url = `https://${f.client}.api.civicclerk.com/v1/Events?$filter=${encodeURIComponent(`startDateTime ge ${day(0, f.tz)}T00:00:00Z and startDateTime le ${day(30, f.tz)}T23:59:59Z`)}&$orderby=${encodeURIComponent("startDateTime asc, eventName asc")}`;
+      for (let k = 0; url && k < 8; k++) { const p = await getJSON(url); all.push(...p.value); url = p["@odata.nextLink"]; }
+      const kept = parseCivicClerkEvents(all, f), ids = new Set(kept.map(x => Number(x.id.split("-").pop())));
+      r[f.id] = [all.length, kept.length, ...all.filter(e => !ids.has(e.id)).map(e => JSON.stringify(e.eventName) + " " + e.startDateTime.slice(5, 16) + (e.isDeleted ? " deleted" : ""))];
+      if (f.client === "dewittny") r.dw = all.filter(e => /department/i.test(e.eventName)).map(e => [...String(e.eventName)].map(c => c.charCodeAt(0)).join(" "));
+    } catch (e) { r[f.id] = e.message; } } }));
+    return res.status(200).json(r);
+  }
   if (req.query.live) {
     const F = require("../registry/local-feeds.json").feeds, S = [...new Set(F.map(f => f.state))], r = { ok: 0, zero: [], missing: [], errors: [], unavailable: [], items: 0, odd: [], ages: {} }, by = {}; let i = 0;
     await Promise.all([0, 1, 2].map(async () => { while (i < S.length) { const st = S[i++]; try {
