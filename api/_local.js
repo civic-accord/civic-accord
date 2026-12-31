@@ -67,7 +67,19 @@ function parseCivicPlusPage(html, feed) {
 const clock = t => { const m = /T(\d{2}):(\d{2})/.exec(String(t || "")); if (!m || (m[1] === "00" && m[2] === "00")) return null; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
 const squash = t => decode(t).replace(/^[\s*]+/, "");
 // Not a chance to take part: a session closed to the public, or a notice that members may be at the same event.
-const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|^\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
+const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|(^|:|-)\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
+// Entries clerks keep on the calendar that aren't meetings: a test, a note that there's no meeting, a holiday closure, or a
+// folder for a year's files ("FY2026"). An entry at 11:59 PM is a folder too: it's set to the last minute so it sorts last.
+const notMeeting = (name, at) => /\bTEST\b/.test(name) || /^\W*no (\w+ ){0,3}(meeting|session)s?\b/i.test(name) || /^\W*(audit )?FY ?\d{2,4}\W*$/i.test(name) || at === "11:59 PM" ||
+  (/\bholiday\b|\b(offices?|city hall|town hall|courthouse) closed\b/i.test(name) && !/\b(meeting|council|committee|commission|board|hearing|authority)\b/i.test(name));
+// Portals repeat a regular meeting through the year, so one can land on a holiday the government won't meet on.
+const nth = (y, mo, dow, n) => { const first = new Date(Date.UTC(y, mo - 1, 1)).getUTCDay(); return 1 + (dow - first + 7) % 7 + (n - 1) * 7; };
+function onHoliday(iso) {
+  const [y, mo, d] = iso.split("-").map(Number), md = `${mo}/${d}`;
+  if (["1/1", "6/19", "7/4", "11/11", "12/25"].includes(md)) return true;
+  if (mo === 5) return new Date(Date.UTC(y, 4, d)).getUTCDay() === 1 && d > 24;
+  return (mo === 1 && d === nth(y, 1, 1, 3)) || (mo === 2 && d === nth(y, 2, 1, 3)) || (mo === 9 && d === nth(y, 9, 1, 1)) || (mo === 11 && d === nth(y, 11, 4, 4));
+}
 // A date written into the meeting's name ("January 5, 2027 City Council", "1/11/27 Regular Meeting"), as YYYY-MM-DD.
 const NAMED_DATE = /\b(?:(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4}))\b/i;
 function dateInName(name) {
@@ -86,7 +98,7 @@ function parseCivicClerkEvents(list, feed) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || !inWindow(iso, feed.tz)) continue;
     let name = squash(e.eventName);
     const group = squash(e.categoryName || e.eventCategoryName);
-    if ([name, e.eventNotice, e.agendaName].some(calledOff) || notOpen(name)) continue;
+    if ([name, e.eventNotice, e.agendaName].some(calledOff) || notOpen(name) || notMeeting(name, clock(e.startDateTime))) continue;
     // The date is shown after every name, so one that's already in the name is dropped if it's the same date. If it's a
     // different date, the name stays as written and the card says to check, because one of the two is a mistake.
     const said = dateInName(name), clash = said && said.iso !== iso;
@@ -95,7 +107,7 @@ function parseCivicClerkEvents(list, feed) {
     const body = !name ? group || "Meeting" : group && !name.replace(PLAIN, "") && !/^general$/i.test(group) ? `${group}: ${name}` : name;
     const posted = (Array.isArray(e.publishedFiles) ? e.publishedFiles : []).some(f => /^agenda/i.test(String((f && f.type) || "")));
     const at = clock(e.startDateTime), page = `https://${feed.client}.portal.civicclerk.com/event/${e.id}/${posted ? "files" : "overview"}`;
-    const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : ""].filter(Boolean).join(" · "));
+    const m = meeting(feed, `cc-${feed.client}-${e.id}`, body, iso, page, page, [at ? `Meets at ${at} local time` : "", posted ? "Agenda posted" : "", clash ? "The meeting's name gives a different date, so check the meeting page" : "", !posted && onHoliday(iso) ? "This date is a federal holiday, so check the meeting page" : ""].filter(Boolean).join(" · "));
     // Some portals carry the same meeting twice. One is enough, and the one with the agenda is the useful one.
     const same = `${body}|${iso}|${at}`.toLowerCase(), had = out.get(same);
     if (!had || (posted && !had.posted)) out.set(same, { m, posted });
@@ -201,4 +213,4 @@ async function downloadAll(feeds, one, keepGoing = () => true) {
 }
 // Saved lists are kept in one file per state, so a visit reads one file however many governments are connected.
 const savedPath = st => `local/by-state/${st}.json`, INDEX = "local/index-2.json";
-module.exports = { localMeetings, dueLocal, downloadAll, savedPath, INDEX, calledOff, parseCivicClerkEvents, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
+module.exports = { onHoliday, localMeetings, dueLocal, downloadAll, savedPath, INDEX, calledOff, parseCivicClerkEvents, isPaused, pausedNotice, unreachableNotice, parseGranicusFeed, parseCivicPlusPage, SYSTEMS, LOCAL_EVERY, LOCAL_RETRY };
