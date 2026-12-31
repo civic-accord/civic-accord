@@ -104,6 +104,17 @@ async function titles(c) {
 module.exports = async (req, res) => {
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
   if (req.query.peek) { const r = {}; for (const p of String(req.query.peek).split(",").slice(0, 14)) try { r[p] = await peek(p); } catch (e) { r[p] = e.message; } res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
+  if (req.query.live) {
+    const F = require("../registry/local-feeds.json").feeds, S = [...new Set(F.map(f => f.state))], r = { ok: 0, zero: [], missing: [], errors: [], unavailable: [], items: 0, odd: [], ages: {} }, by = {}; let i = 0;
+    await Promise.all([0, 1, 2].map(async () => { while (i < S.length) { const st = S[i++]; try {
+      const d = await (await fetch("https://civicaccord.org/api/open?state=" + st, { headers: UA, signal: AbortSignal.timeout(30000) })).json();
+      const un = (d.unavailable || []).map(x => x.id); r.unavailable.push(...un); r.errors.push(...(d.errors || []).map(e => st + ": " + String(e.label || JSON.stringify(e)).slice(0, 90)));
+      for (const f of F.filter(f => f.state === st)) { if (un.includes(f.id)) continue; const its = d.items.filter(x => x.localId === f.id), src = (d.sources || []).find(x => x.label.startsWith(f.name + ":")); r.items += its.length; by[f.id] = its.length;
+        if (!(d.local || []).some(l => l.id === f.id) || !src) r.missing.push(f.id); else { r.ok++; if (!its.length) r.zero.push(f.id); const h = String(src.at).slice(11, 15) + "x"; r.ages[h] = (r.ages[h] || 0) + 1; }
+        for (const x of its) if (/\bTEST\b|^FY ?\d|holiday|11:59 PM|not public/i.test(x.title + x.summary)) r.odd.push(f.id + " " + x.title + " | " + x.summary.slice(-70)); }
+    } catch (e) { r.errors.push(st + " " + e.message); } } }));
+    r.odd = r.odd.length > 12 ? [r.odd.length, ...r.odd.slice(0, 12)] : r.odd; r.first38 = Object.fromEntries(F.slice(0, 38).map(f => [f.id, by[f.id]])); res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r);
+  }
   if (req.query.titles) { const F = require("../registry/local-feeds.json").feeds.slice(38), a = Number(req.query.titles) - 1, part = F.slice(a, a + 25), r = {}; let i = 0; await Promise.all([0, 1, 2].map(async () => { while (i < part.length) { const c = part[i++]; try { r[c.client] = await titles(c); } catch (e) { r[c.client] = e.message; } } })); return res.status(200).json(r); }
   const q = req.query, from = Number(q.from) || 0, n = Math.min(Number(q.n) || 12, 30), part = q.only ? LIST.filter(c => String(q.only).split(",").includes(c.client)) : LIST.slice(from, from + n), out = {};
   let i = 0; await Promise.all(Array.from({ length: q.mode === "site" ? 6 : 3 }, async () => { while (i < part.length) { const c = part[i++]; try { out[c.client] = q.mode === "site" ? await sites(c) : q.mode === "deep" ? await deep(c) : await portal(c); } catch (e) { out[c.client] = { err: String(e.message).slice(0, 120) }; } } }));
