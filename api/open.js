@@ -8,7 +8,7 @@ const { canonical, memo, asOf, isStale, onlyRead, publicError, getJSON: get, get
 const { STATE_NAMES, stateBills } = require("./_states");
 const { CONGRESS_ENDED, currentCongress } = require("./_final");
 const store = require("./_store");
-const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS, isPaused, pausedNotice } = require("./_local");
+const { localMeetings: readLocal, LOCAL_EVERY, SYSTEMS: LOCAL_SYSTEMS, isPaused, pausedNotice, unreachableNotice } = require("./_local");
 // Open States' free tier allows 10 requests a minute. Each server copy stays at 8 or fewer.
 const LIMITS = { "v3.openstates.org": 8 };
 const getJSON = (url, headers) => get(url, headers, LIMITS);
@@ -81,7 +81,7 @@ module.exports = async (req, res) => {
   let savedAt = null, maxAge = 21600;
   // Each source reports when its list was really fetched, and whether a refresh just failed (so an older list is shown).
   // meta lets a source report its own download time (saved copies of state lists carry theirs).
-  const run = async (label, short, url, fn, key, meta) => { try { const it = await fn(); out.items.push(...it); out.sources.push({ label, url, count: it.length, at: meta && meta.at ? meta.at : key && asOf(key) ? new Date(asOf(key)).toISOString() : null, stale: meta && "stale" in meta ? meta.stale : !!(key && isStale(key)) }); } catch (e) { out.errors.push(publicError(short, e)); } };
+  const run = async (label, short, url, fn, key, meta, onFail) => { try { const it = await fn(); out.items.push(...it); out.sources.push({ label, url, count: it.length, at: meta && meta.at ? meta.at : key && asOf(key) ? new Date(asOf(key)).toISOString() : null, stale: meta && "stale" in meta ? meta.stale : !!(key && isStale(key)) }); } catch (e) { const said = publicError(short, e); if (onFail) onFail(); else out.errors.push(said); } };
   await run("Federal Register: proposed rules open for public comment", "Federal rules", "https://www.federalregister.gov/", () => memo("fr", 3 * 3600e3, federalRules), "fr");
   if (process.env.CONGRESS_API_KEY) await run("Congress.gov: the 100 most recently updated bills, leaving out finished ones", "Bills in Congress", "https://www.congress.gov/", () => memo("congress", 3 * 3600e3, () => congressBills(process.env.CONGRESS_API_KEY)), "congress");
   else out.notConnected.push({ label: "Bills in Congress", how: "Needs a free Congress.gov API key", url: "https://api.congress.gov/sign-up/" });
@@ -131,7 +131,10 @@ module.exports = async (req, res) => {
         }
       }
       return memo("lg-" + feed.id, 3 * 3600e3, () => localMeetings(feed));
-    }, "lg-" + feed.id, meta);
+    }, "lg-" + feed.id, meta,
+      // Instead of an error: a plain notice with the government's official calendar. Kept only briefly, so the real
+      // meetings replace it soon after the feed works again.
+      () => { out.unavailable.push(unreachableNotice(feed)); out.shortLife = true; });
   }
   const times = ["fr", "congress", st && !savedAt && "st-" + st, ...LOCAL.filter(f => st && f.state === st && !isPaused(f)).map(f => "lg-" + f.id)].filter(Boolean).map(asOf).concat(savedAt ? [savedAt] : [], localTimes).filter(Boolean);
   if (times.length) out.fetchedAt = new Date(Math.min(...times)).toISOString();

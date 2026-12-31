@@ -180,6 +180,7 @@ function card(it,first){
 // Federal items about one other state (an air plan for North Carolina, a water program for Arkansas) sort after your
 // own state's items and nationwide rules. Judged from the official title only (lib/place.js). Nothing is hidden.
 function far(it){return it.level==="federal"&&DIST&&DIST.state&&window.CA_PLACE&&CA_PLACE.aboutAnotherState(it.title,DIST.state)?1:0}
+const noticeHTML=u=>`${esc(u.text)}${safe(u.url)?` <a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:var(--koa);font-weight:700">See the official agendas</a>`:""}`;
 function render(){
   const qraw=$("q").value.trim(), q=qraw.toLowerCase(), lvl=$("lvl").value, kd=$("kind").value;
   const base=q?(DATA.items||[]):VIEW==="mine"&&TP.picked.length?mineItems():VIEW!=="all"&&VIEW!=="mine"?(DATA.items||[]).filter(it=>topicsOf(it).some(m=>m.id===VIEW)):(DATA.items||[]);
@@ -188,7 +189,9 @@ function render(){
   const scope=q?` matching "${qraw}" (searching everything)`:VIEW==="mine"&&TP.picked.length?" on your topics":VIEW!=="all"&&VIEW!=="mine"?` on ${tlabel(VIEW)}`:"";
   const wk=items.filter(i=>!far(i)&&CA_DATES.closesSoon(i.closes,undefined,ET));
   $("soon").hidden=!wk.length;$("soon").textContent=wk.length?`${wk.length} of these close${wk.length===1?"s":""} within a week. They're at the top.`:"";
-  const empty=VIEW!=="all"&&!q?`<p class="meta">Nothing is open on ${VIEW==="mine"?"your topics":esc(tlabel(VIEW))} right now${lvl||kd?" with these filters":""}. <button class="linkbtn" type="button" id="seeall">See everything that's open</button></p>`:(q?`<p class="meta">Nothing matches. Try another word.</p>`:`<p class="meta">Nothing is open for public input here right now${lvl||kd?" with these filters":""}.${DATA&&DATA.quiet?" "+esc(DATA.quiet):""} See "Where this comes from" at the bottom of the page for each source.</p>`);
+  // Someone looking only at local items must not read "nothing is open" when the real reason is a list we can't show.
+  const missing=lvl==="local"&&!q?(DATA.unavailable||[]):[];
+  const empty=missing.length?missing.map(u=>`<p class="meta">${noticeHTML(u)}</p>`).join(""):VIEW!=="all"&&!q?`<p class="meta">Nothing is open on ${VIEW==="mine"?"your topics":esc(tlabel(VIEW))} right now${lvl||kd?" with these filters":""}. <button class="linkbtn" type="button" id="seeall">See everything that's open</button></p>`:(q?`<p class="meta">Nothing matches. Try another word.</p>`:`<p class="meta">Nothing is open for public input here right now${lvl||kd?" with these filters":""}.${DATA&&DATA.quiet?" "+esc(DATA.quiet):""} See "Where this comes from" at the bottom of the page for each source.</p>`);
   // Many near-identical rules (for example, dozens of "Airworthiness Directives") are folded into one group.
   const groups=[],gi={};
   items.forEach(it=>{const k=it.kind==="Proposed rule"&&it.title.includes(";")?it.who+"|"+it.title.split(";")[0].trim():it.id;
@@ -254,9 +257,9 @@ async function load(){
   DATA=d;RAW=(DATA.items||[]).slice();refreshLive();
   const when=t=>t?new Date(t).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"";
   $("sources").innerHTML=DATA.sources.map(s=>`<li><a href="${esc(safe(s.url)||"#")}" target="_blank" rel="noopener" style="color:var(--koa)">${esc(s.label)}</a> · ${s.count} items${s.at?` · fetched ${esc(when(s.at))}`:""}${s.stale?` <b>· Couldn't refresh just now, so this is the last good list.</b>`:""}</li>`).join("")+DATA.errors.map(e=>`<li class="meta">Couldn't reach a source just now: ${esc(e)}</li>`).join("");
-  // A government whose automatic updates are paused: say so plainly and link to its official agendas. Not an error,
+  // A government whose automatic updates are paused, or whose list can't be loaded just now: say so plainly and link to its official agendas. Not an error,
   // and never "no meetings": the meetings are happening; this site just can't list them right now.
-  $("sources").innerHTML+=DATA.unavailable.map(u=>`<li class="meta">${esc(u.text)}${safe(u.url)?` <a href="${esc(u.url)}" target="_blank" rel="noopener" style="color:var(--koa);font-weight:700">See the official agendas</a>`:""}</li>`).join("");
+  $("sources").innerHTML+=DATA.unavailable.map(u=>`<li class="meta">${noticeHTML(u)}</li>`).join("");
   if(DATA.quiet) $("sources").innerHTML+=`<li class="meta">${esc(DATA.quiet)}</li>`;
   if(DATA.partial) $("sources").innerHTML+=`<li class="meta">${esc(DATA.partial)}</li>`;
   $("notconn").innerHTML=DATA.notConnected.length?`<h3>Not connected yet</h3><ul class="plain">${DATA.notConnected.map(n=>`<li>${esc(n.label)}. ${esc(n.how)} (<a href="${esc(safe(n.url)||"#")}" target="_blank" rel="noopener" style="color:var(--koa)">get one</a>), added by the site's host.</li>`).join("")}</ul>`:"";
