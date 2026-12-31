@@ -67,11 +67,7 @@ function parseCivicPlusPage(html, feed) {
 const clock = t => { const m = /T(\d{2}):(\d{2})/.exec(String(t || "")); if (!m || (m[1] === "00" && m[2] === "00")) return null; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`; };
 const squash = t => decode(t).replace(/^[\s*]+/, "");
 // Not a chance to take part: a session closed to the public, or a notice that members may be at the same event.
-<<<<<<< HEAD
-const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|(^|:|-)\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
-=======
 const notOpen = t => /\bclosed\b.*\bsession\b|\bexecutive session only\b|\bnot (open to the )?public\b|(^|:|-)\W*(special |closed )?executive session\W*$|\bquorum\b/i.test(String(t || ""));
->>>>>>> origin/main
 // Entries clerks keep on the calendar that aren't meetings: a test, a note that there's no meeting, a holiday closure, or a
 // folder for a year's files ("FY2026"). An entry at 11:59 PM is a folder too: it's set to the last minute so it sorts last.
 const notMeeting = (name, at) => /\bTEST\b/.test(name) || /^\W*no (\w+ ){0,3}(meeting|session)s?\b/i.test(name) || /^\W*(audit )?FY ?\d{2,4}\W*$/i.test(name) || at === "11:59 PM" ||
