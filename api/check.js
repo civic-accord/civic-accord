@@ -226,10 +226,10 @@ module.exports = async (req, res) => {
     return res.status(200).json(r);
   }
   if (req.query.text) { // the words of a fixed public page, to read its terms in full; or the parts of a portal page around a word
-    const U = { terms: "https://www.escribemeetings.com/terms-of-use/", privacy: "https://www.escribemeetings.com/privacy-policy/", cape: "https://pub-capecoral.escribemeetings.com/", clark: "https://pub-clarkcounty.escribemeetings.com/", ottawa: "https://pub-ottawa.escribemeetings.com/", demo: "https://epublishing.escribemeetings.com/" }[req.query.text];
+    const U = { cp: "https://www.nevadamo.gov/AgendaCenter", cc: "https://mauicounty.api.civicclerk.com/v1/Events?$top=1", terms: "https://www.escribemeetings.com/terms-of-use/", privacy: "https://www.escribemeetings.com/privacy-policy/", cape: "https://pub-capecoral.escribemeetings.com/", clark: "https://pub-clarkcounty.escribemeetings.com/", ottawa: "https://pub-ottawa.escribemeetings.com/", demo: "https://epublishing.escribemeetings.com/" }[req.query.text];
     const r = await fetch(U, { headers: UA, signal: AbortSignal.timeout(20000) }), t = await r.text(), w = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&#8217;/g, "'").replace(/\s+/g, " ");
     res.setHeader("Cache-Control", "no-store");
-    if (req.query.q) return res.status(200).json([...t.matchAll(new RegExp(req.query.q, "gi"))].slice(0, +req.query.n || 6).map(m => t.slice(Math.max(0, m.index - 200), m.index + (+req.query.len || 600))));
+    if (req.query.q) return res.status(200).json([r.status, t.length, ...t.matchAll(new RegExp(req.query.q, "gi"))].slice(0, +req.query.n || 6).map(m => typeof m === "number" ? m : t.slice(Math.max(0, m.index - 200), m.index + (+req.query.len || 600))));
     const at = +req.query.at || Math.max(0, w.search(/THIS PAGE OUTLINES|Effective|robots|scrap/i) - 200); return res.status(200).send(w.length + " " + w.slice(at, at + 9000));
   }
   if (req.query.look) { // status, headers and start of a few fixed public pages, to learn what a system allows
