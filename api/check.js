@@ -183,6 +183,11 @@ async function cpDeep([slug, dom]) {
   return { row: [slug, host, (mainN.length ? "M" + mainN.length : "M0"), await robots(host), items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
 }
 module.exports = async (req, res) => {
+  if (req.query.sub) { // county subdivisions from the Census Bureau's own map service: ST:Name,ST:Name
+    const base = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer", out = {}, L = (await getJSON(base + "?f=json")).layers, id = (L.find(l => /^County Subdivisions$/i.test(l.name)) || {}).id; out.layer = [id, L.slice(0, 6).map(l => l.id + l.name).join("|")];
+    for (const q of String(req.query.sub).split(",")) { const [st, n] = q.split(":"); try { const j = await getJSON(`${base}/${id}/query?f=json&returnGeometry=false&outFields=GEOID,NAME,FUNCSTAT&where=${encodeURIComponent(`STATE='${st}' AND BASENAME='${n.replace(/_/g, " ")}'`)}`); out[q] = (j.features || []).map(f => Object.values(f.attributes).join(" ")); } catch (e) { out[q] = e.message; } }
+    return res.status(200).json(out);
+  }
   if (req.query.ev) { // for named governments: which governing-body agendas are posted, and the full wording of any clash
     const N = require("../registry/cp.json"), out = {}, want = String(req.query.ev).split(","); let i = 0;
     await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (i < want.length) { const w = want[i++], n = N.find(x => x[0] === w); if (!n) continue; try {
