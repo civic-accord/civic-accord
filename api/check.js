@@ -136,7 +136,41 @@ function readCenter(t) {
   }
   return { up, past, same, bad };
 }
+// CivicPlus, in full: the list as the site would show it, checked against each posted agenda's own words.
+const { parseCivicPlusPage, datesIn } = require("./_local"), { pdfText } = require("../lib/pdftext");
+const plain = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'");
+async function agendaText(u) {
+  const r = await fetch(u, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status));
+  const b = Buffer.from(await r.arrayBuffer()), isPdf = b.slice(0, 5).toString("latin1") === "%PDF-";
+  return { t: (isPdf ? pdfText(b) : /html/i.test(r.headers.get("content-type") || "") ? plain(b.toString("utf8")) : "").replace(/\s+/g, " ").trim().slice(0, 6000), kind: isPdf ? "pdf" : (r.headers.get("content-type") || "?").slice(0, 20) };
+}
+const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function allDates(t) { // dates in running text, spaces inside words forgiven
+  const out = datesIn(t); const s = t.replace(/\s+/g, "");
+  for (const m of s.matchAll(/(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Dec|Nov)\.?(\d{1,2})(?:st|nd|rd|th)?,?(20\d\d)/gi)) out.push(`${m[3]}-${String(FULL.findIndex(x => x.slice(0, 3).toLowerCase() === m[1].slice(0, 3).toLowerCase()) + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}`);
+  return [...new Set(out)];
+}
+async function cpDeep([slug, dom]) {
+  let r, err; for (const h of dom.split(".").length === 2 ? ["www." + dom, dom] : [dom]) { try { r = await text(`https://${h}/AgendaCenter`, 12000); break; } catch (e) { err = e; if (/^\d{3}$/.test(e.message)) break; } }
+  if (!r) return { why: String(err.message).slice(0, 24) };
+  const host = new URL(r.url).hostname.toLowerCase(); if (!/\/AgendaCenter/i.test(r.url) || !/civicplus|civicengage/i.test(r.t)) return { why: "not CivicPlus" };
+  const items = parseCivicPlusPage(r.t, { id: "x", host, tz: "America/New_York" }); if (!items.length) return { why: "none upcoming" };
+  const main = x => /council|commissioners|board of|supervisors|trustees|select|alder|commission meeting|court/i.test(x.title) && !/zoning|adjust|appeal|review|planning/i.test(x.title) ? 0 : 1;
+  let doc = 0, title = 0, sys = 0, unread = 0, times = 0; const bad = [], samp = [], shown = [...items].sort((a, b) => main(a) - main(b) || a.meets.localeCompare(b.meets)), kinds = {};
+  await Promise.all([0, 1, 2].map(async k => { for (let i = k; i < Math.min(shown.length, 6); i += 3) { const x = shown[i], td = datesIn(x.title.replace(/, \w+ \d+, \d{4}$/, "")); let a = null; try { a = await agendaText(x.read); } catch (e) { a = { t: "", kind: "err " + String(e.message).slice(0, 12) }; }
+    const ds = allDates(a.t), named = x.title.replace(/, \w+ \d+, \d{4}$/, "").slice(0, 60), tm = [...new Set((a.t.slice(0, 1500).match(/\b\d{1,2}(:\s?\d\d)?\s*[ap]\.?\s?m\b/gi) || []))].slice(0, 2).join("/");
+    if (a.t.length < 60) { unread++; kinds[a.kind] = 1; } if (ds.includes(x.meets)) { doc++; if (tm) times++; if (!samp.length || main(x) === 0 && !samp[0].m) samp.unshift({ m: main(x) === 0, s: `${named} ${x.meets.slice(5)} ${tm}` }); }
+    else if (td.includes(x.meets)) title++; else sys++;
+    if (/different date/.test(x.summary)) bad.push(`TITLE ${named} listed ${x.meets.slice(5)}`); if (ds.length && !ds.includes(x.meets)) bad.push(`DOC ${named} listed ${x.meets.slice(5)} doc ${ds.slice(0, 3).join(",")}`); } }));
+  for (const x of shown.slice(6)) if (/different date/.test(x.summary)) bad.push(`TITLE ${x.title.slice(0, 60)} listed ${x.meets.slice(5)}`);
+  return { row: [slug, host, items.length, `d${doc}t${title}s${sys}u${unread}`, Object.keys(kinds).join("+"), (samp[0] || {}).s || shown[0].title.slice(0, 50)].join("|"), bad: bad.length ? bad : undefined };
+}
 module.exports = async (req, res) => {
+  if (req.query.cpd) {
+    const N = require("../registry/cp.json"), a = Number(req.query.cpd) - 1, part = req.query.only ? N.filter(x => String(req.query.only).split(",").includes(x[0])) : N.slice(a, a + 100), why = {}, rows = [], bad = {}; let i = 0;
+    await Promise.all(Array.from({ length: 12 }, async () => { while (i < part.length) { const n = part[i++]; let r; try { r = await cpDeep(n); } catch (e) { r = { why: "ERR " + String(e.message).slice(0, 40) }; } if (r.why) { why[r.why] = (why[r.why] || 0) + 1; continue; } rows.push(r.row); if (r.bad) bad[n[0]] = r.bad; } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ why, rows, bad });
+  }
   if (process.env.VERCEL_ENV === "production") return res.status(404).json({});
   if (req.query.peek) { const r = {}; for (const p of String(req.query.peek).split(",").slice(0, 14)) try { r[p] = await peek(p); } catch (e) { r[p] = e.message; } res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
   if (req.query.skips) {
