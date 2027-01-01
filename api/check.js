@@ -237,6 +237,13 @@ module.exports = async (req, res) => {
     await Promise.all(T.map(async u => { try { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20000) }), t = await r.text(); out[u] = { s: r.status, url: r.url, type: r.headers.get("content-type"), len: t.length, text: (/html/i.test(r.headers.get("content-type") || "") ? t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") : t).slice(0, 5000) }; } catch (e) { out[u] = String(e.message).slice(0, 90); } }));
     res.setHeader("Cache-Control", "no-store"); return res.status(200).json(out);
   }
+  if (req.query.rey === "site") { // where the city's own pages send people for agendas
+    const out = {}; await Promise.all(["https://www.reynoldsburg.gov/", "https://www.reynoldsburg.gov/307/Agendas-Meetings", "https://www.reynoldsburg.gov/256/City-Council", "https://www.reynoldsburg.gov/Faq.aspx?QID=143", "https://www.reynoldsburg.gov/sitemap", "https://www.reynoldsburg.gov/AgendaCenter"].map(async u => { try { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15000) }), t = await r.text(); out[u] = { s: r.status, url: r.url, hits: [...new Set([...t.matchAll(/.{0,120}(civicclerk|iqm2).{0,120}/gi)].map(m => m[0].trim()))].slice(0, 6) }; } catch (e) { out[u] = e.message; } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(out);
+  }
+  if (req.query.rey === "deep") { const c = { client: "reynoldsburgoh", cn: "City of Reynoldsburg", name: "City of Reynoldsburg", state: "OH", id: "oh-reynoldsburg", level: "city", placeId: "3966390", system: "civicclerk", tz: "America/New_York", calendar: "https://reynoldsburgoh.portal.civicclerk.com/" }, r = { deep: await deep(c), titles: await titles(c), heads: {} };
+    for (const id of [5793, 5813, 5803]) { const { t } = await text(`https://reynoldsburgoh.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=${id},plainText=true)`, 12000); r.heads[id] = t.replace(/\\[rn]/g, " ").replace(/\s+/g, " ").slice(0, 350); }
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(r); }
   if (req.query.rey) { // one CivicClerk government not connected yet: every entry in a window, as its public list gives it
     const c = { rey: "reynoldsburgoh" }[req.query.rey]; if (!c) return res.status(400).end();
     const u = `https://${c}.api.civicclerk.com/v1/Events?$filter=startDateTime ge 2026-11-20T00:00:00Z and startDateTime le 2027-03-01T00:00:00Z&$orderby=startDateTime`.replace(/ /g, "%20"), all = []; let n = u;
