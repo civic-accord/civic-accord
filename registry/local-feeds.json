@@ -4487,6 +4487,19 @@
    "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
    "tz": "America/New_York",
    "source": "https://www.hamden.com/"
+  },
+  {
+   "id": "oh-reynoldsburg",
+   "name": "City of Reynoldsburg",
+   "state": "OH",
+   "level": "city",
+   "placeId": "3966390",
+   "system": "civicclerk",
+   "client": "reynoldsburgoh",
+   "calendar": "https://reynoldsburgoh.portal.civicclerk.com/",
+   "note": "Council, board, and other public meetings from the government's own agenda portal. Each meeting page and agenda says how to comment.",
+   "tz": "America/New_York",
+   "source": "https://www.reynoldsburg.gov/307/Agendas-Meetings"
   }
  ]
 }
