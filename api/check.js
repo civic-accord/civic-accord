@@ -250,6 +250,10 @@ module.exports = async (req, res) => {
     try { for (let k = 0; n && k < 8; k++) { const j = await getJSON(n); all.push(...(j.value || [])); n = j["@odata.nextLink"]; } } catch (e) { return res.status(200).json({ error: e.message, got: all.length }); }
     res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ n: all.length, first: all[0], list: all.map(e => [e.id, e.eventDate || e.startDateTime, e.eventName, e.eventCategoryName || e.categoryName, e.isPublished, (e.publishedFiles || []).map(f => f.type + ":" + f.fileId).join(" ")]) });
   }
+  if (req.query.see) { // one state's local lists on the public site: which load, and a government's meetings
+    const r = await fetch(`https://civicaccord.org/api/open?state=${String(req.query.see).slice(0, 2)}`, { headers: UA, signal: AbortSignal.timeout(50000) }), d = await r.json(), g = String(req.query.g || "");
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ cache: r.headers.get("x-vercel-cache"), age: r.headers.get("age"), at: new Date().toISOString(), unavailable: d.unavailable.map(x => x.id), errors: d.errors, listed: d.local.map ? d.local.map(x => x.id).filter(i => !g || i === g) : null, src: d.sources.filter(x => /public meetings/.test(x.label)).map(x => [x.label.split(":")[0], x.count, x.at]), items: d.items.filter(x => x.localId === g).map(x => [x.title, x.summary, x.url]) });
+  }
   if (req.query.look) { // status, headers and start of a few fixed public pages, to learn what a system allows
     const H = ["pub-orinda", "pub-capecoral", "pub-clarkcounty", "pub-abilene", "pub-ottawa", "pub-hamilton", "pub-london", "epublishing"].map(h => h + ".escribemeetings.com"), P = { robots: "/robots.txt", home: "/" }, out = {};
     const T = req.query.look === "vendor" ? ["https://www.escribemeetings.com/robots.txt", "https://www.escribemeetings.com/", "https://www.escribemeetings.com/terms-of-use/", "https://www.escribemeetings.com/terms-of-service/", "https://www.escribemeetings.com/privacy-policy/"] : H.map(h => `https://${h}${P[req.query.look] || "/"}`);
