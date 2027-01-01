@@ -232,6 +232,17 @@ module.exports = async (req, res) => {
     if (req.query.q) return res.status(200).json([r.status, t.length, ...t.matchAll(new RegExp(req.query.q, "gi"))].slice(0, +req.query.n || 6).map(m => typeof m === "number" ? m : t.slice(Math.max(0, m.index - 200), m.index + (+req.query.len || 600))));
     const at = +req.query.at || Math.max(0, w.search(/THIS PAGE OUTLINES|Effective|robots|scrap/i) - 200); return res.status(200).send(w.length + " " + w.slice(at, at + 9000));
   }
+  if (req.query.iq) { // IQM2: what each site's robots.txt says; then, one request per site, its legal notice or its calendar feed
+    const T = { robots: ["reynoldsburgcityoh", "atlantacityga", "brookhavencityga", "columbiacitysc", "hobokennj"].map(h => `https://${h}.iqm2.com/robots.txt`), legal: ["https://reynoldsburgcityoh.iqm2.com/Citizens/LegalNotice.aspx"], rss: ["https://reynoldsburgcityoh.iqm2.com/Services/RSS.aspx?Feed=Calendar"] }[req.query.iq], out = {};
+    await Promise.all(T.map(async u => { try { const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(20000) }), t = await r.text(); out[u] = { s: r.status, url: r.url, type: r.headers.get("content-type"), len: t.length, text: (/html/i.test(r.headers.get("content-type") || "") ? t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ") : t).slice(0, 5000) }; } catch (e) { out[u] = String(e.message).slice(0, 90); } }));
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json(out);
+  }
+  if (req.query.rey) { // one CivicClerk government not connected yet: every entry in a window, as its public list gives it
+    const c = { rey: "reynoldsburgoh" }[req.query.rey]; if (!c) return res.status(400).end();
+    const u = `https://${c}.api.civicclerk.com/v1/Events?$filter=startDateTime ge 2026-11-20T00:00:00Z and startDateTime le 2027-03-01T00:00:00Z&$orderby=startDateTime`.replace(/ /g, "%20"), all = []; let n = u;
+    try { for (let k = 0; n && k < 8; k++) { const j = await getJSON(n); all.push(...(j.value || [])); n = j["@odata.nextLink"]; } } catch (e) { return res.status(200).json({ error: e.message, got: all.length }); }
+    res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ n: all.length, first: all[0], list: all.map(e => [e.id, e.eventDate || e.startDateTime, e.eventName, e.eventCategoryName || e.categoryName, e.isPublished, (e.publishedFiles || []).map(f => f.type + ":" + f.fileId).join(" ")]) });
+  }
   if (req.query.look) { // status, headers and start of a few fixed public pages, to learn what a system allows
     const H = ["pub-orinda", "pub-capecoral", "pub-clarkcounty", "pub-abilene", "pub-ottawa", "pub-hamilton", "pub-london", "epublishing"].map(h => h + ".escribemeetings.com"), P = { robots: "/robots.txt", home: "/" }, out = {};
     const T = req.query.look === "vendor" ? ["https://www.escribemeetings.com/robots.txt", "https://www.escribemeetings.com/", "https://www.escribemeetings.com/terms-of-use/", "https://www.escribemeetings.com/terms-of-service/", "https://www.escribemeetings.com/privacy-policy/"] : H.map(h => `https://${h}${P[req.query.look] || "/"}`);
